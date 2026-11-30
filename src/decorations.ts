@@ -497,6 +497,48 @@ function snowFishMarket(group: T.Group) {
   group.add(sign)
 }
 
+const apartmentDome = new T.SphereGeometry(1, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2)
+const apartmentWindow = new T.MeshStandardMaterial({color: 0x3984a9, roughness: .25, metalness: .24})
+const apartmentWindowLit = new T.MeshStandardMaterial({color: 0xffdd9c, emissive: 0xffab5a, emissiveIntensity: .62, roughness: .4})
+
+function penguinApartment(group: T.Group) {
+  part(group, cube, ice, 0, .24, 0, 6.74, .48, 5.82)
+  part(group, cube, lightIce, 0, 2.68, -.11, 6.35, 4.52, 5.30)
+  part(group, cube, deep, 0, 2.73, 2.56, 2.08, 4.38, .14)
+  part(group, apartmentDome, ice, 0, 4.97, -.14, 3.21, 1.84, 2.69)
+  part(group, apartmentDome, pale, 0, 5.04, -.14, 2.99, 1.82, 2.49)
+  part(group, cube, pale, 0, 4.98, -.11, 6.65, .20, 5.66)
+  const windows: T.Mesh[] = []
+  for (let floor = 0; floor < 3; floor++) {
+    const y = 1.47 + floor * 1.24
+    part(group, cube, pale, 0, y - .48, -.11, 6.48, .14, 5.49)
+    for (const x of [-2.30, -1.43, 1.43, 2.30]) {
+      part(group, cube, pale, x, y, 2.565, .76, .81, .11)
+      windows.push(part(group, cube, apartmentWindow, x, y, 2.64, .59, .63, .055))
+      part(group, cube, lightIce, x, y, 2.68, .049, .63, .022)
+    }
+    for (const side of [-1, 1]) for (const z of [-1.73, -.52, .69, 1.79]) {
+      part(group, cube, pale, side * 3.19, y, z, .12, .80, .84)
+      windows.push(part(group, cube, apartmentWindow, side * 3.27, y, z, .052, .64, .66))
+    }
+    if (floor > 0) {
+      windows.push(part(group, cube, apartmentWindow, 0, y, 2.66, 1.40, .90, .09))
+      part(group, cube, pale, 0, y - .42, 2.90, 1.65, .12, .62)
+      part(group, cube, ice, 0, y - .25, 3.18, 1.59, .24, .082)
+    }
+  }
+  part(group, cube, pale, 0, .50, 3.04, 2.20, .17, 1.32)
+  part(group, apartmentDome, lightIce, 0, 1.26, 2.85, 1.18, .76, .91)
+  part(group, cube, deep, 0, .98, 3.07, 1.16, 1.02, .15)
+  part(group, cube, ice, 0, .99, 3.16, .84, .91, .075)
+  part(group, cube, lightIce, 0, .99, 3.21, .05, .91, .031)
+  part(group, round, deep, 0, 5.50, 2.27, .42, .49, .15)
+  part(group, round, pale, 0, 5.47, 2.39, .29, .35, .079)
+  part(group, round, orange, 0, 5.45, 2.46, .085, .05, .046)
+  for (const x of [-.12, .12]) part(group, round, deep, x, 5.58, 2.46, .033, .043, .025)
+  group.userData.apartmentWindows = windows
+}
+
 export function decorationModel(kind: BuildKind) {
   const group = new T.Group()
   if (isChristmasStar(kind)) {
@@ -510,6 +552,8 @@ export function decorationModel(kind: BuildKind) {
     aura.visible = false
     group.add(aura)
     group.userData.floatingStar = {mesh, aura, materials, height: mesh.position.y}
+  } else if (kind === 'penguin-apartment') {
+    penguinApartment(group)
   } else if (kind === 'aurora-fish-lamp') {
     auroraFishLamp(group)
   } else if (kind === 'ice-aquarium') {
@@ -595,6 +639,8 @@ export function decorationModel(kind: BuildKind) {
 }
 
 export function animateDecoration(group: T.Group, time: number, particles = true, night = 0) {
+  const windows = group.userData.apartmentWindows as T.Mesh[] | undefined
+  windows?.forEach((window, i) => { window.material = night > .25 && i % 4 !== 2 ? apartmentWindowLit : apartmentWindow })
   const swimmers = group.userData.aquariumFish as T.Group[] | undefined
   swimmers?.forEach((fish, i) => {
     const phase = time * (.68 + i * .07) + i * Math.PI / 2

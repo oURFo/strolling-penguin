@@ -296,7 +296,7 @@ export class TerritoryWorld {
   }
 
   private makeModel(kind: BuildKind) {
-    if (!BUILDINGS[kind].capacity) return decorationModel(kind)
+    if (!BUILDINGS[kind].capacity || kind === 'penguin-apartment') return decorationModel(kind)
     const igloo = this.makeIgloo()
     if (kind === 'medium-igloo') igloo.scale.setScalar(1.47)
     return igloo
@@ -439,21 +439,29 @@ export class TerritoryWorld {
     this.updateLighting(0, true)
   }
 
-  portrait(saved: PenguinSave, leader: boolean, gear?: Penguin['accessory']) {
-    const key = `${saved.species ?? 'penguin'}:${saved.seed}:${saved.style ?? 0}:${leader}:${gear ?? ''}`
+  portrait(saved: PenguinSave, leader: boolean, gear?: Penguin['accessory'], transparent = false) {
+    const key = `${saved.species ?? 'penguin'}:${saved.seed}:${saved.style ?? 0}:${leader}:${gear ?? ''}:${transparent}`
     const cached = this.portraits.get(key)
     if (cached) return cached
     const scene = this.thumbnailScene()
     const animal = createAnimal(scene, 0, 0, 'follow', leader, saved.seed, saved.species)
     if (saved.style !== undefined) animal.wearStyle(saved.style)
     if (gear) animal.equipAccessory(gear)
+    const background = scene.background
+    const alpha = this.renderer.getClearAlpha()
     try {
       const view = gear === 'rocket-pack' ? new T.Vector3(5, 2.3, -6.3) : new T.Vector3(4.1, 2.1, 6.3)
+      if (transparent) {
+        scene.background = null
+        this.renderer.setClearAlpha(0)
+      }
       const url = this.renderThumbnail(scene, animal.root, view, 104, .48)
       this.portraits.set(key, url)
       if (this.portraits.size > 160) this.portraits.delete(this.portraits.keys().next().value!)
       return url
     } finally {
+      scene.background = background
+      this.renderer.setClearAlpha(alpha)
       animal.dispose(scene)
     }
   }
@@ -537,7 +545,7 @@ export class TerritoryWorld {
     const z = center.y * TERRITORY_TILE
     const ground = this.snow.height(x, z)
     const distance = this.camera.position.distanceTo(this.point.set(x, ground, z))
-    this.point.y += info.capacity ? info.size * .56 : house.kind === 'tall-lamp' ? 2 :
+    this.point.y += house.kind === 'penguin-apartment' ? 2.85 : info.capacity ? info.size * .56 : house.kind === 'tall-lamp' ? 2 :
       buildingKind(house) === 'filter' || house.kind === 'snow-lamp' ? 1.25 : .48
     this.point.project(this.camera)
     const cx = (this.point.x + 1) * this.w / 2

@@ -24,6 +24,7 @@
           <button id="sound" aria-pressed="false"><span aria-hidden="true">♪</span> 音樂與音效</button>
           <button id="open-mail"><span aria-hidden="true">✉</span> 信箱<span class="mail-dot" aria-hidden="true" hidden></span></button>
           <button id="open-save" data-close-settings>存檔</button>
+          <button id="open-companion-book" data-close-settings aria-haspopup="dialog" aria-controls="companion-book">夥伴圖鑑</button>
         </div>
       </div>
       <button id="help" aria-label="玩法說明">?</button>
@@ -167,8 +168,8 @@
     <div class="roster-columns">
       <section class="roster-panel"><h3>目前隊伍 <small id="igloo-team-count"></small></h3><ul id="igloo-team"></ul></section>
       <section class="roster-panel">
-        <h3>雪屋住戶 <small id="igloo-capacity"></small></h3>
-        <div class="roster-house-switch" aria-label="切換雪屋">
+        <h3>目前住戶 <small id="igloo-capacity"></small></h3>
+        <div class="roster-house-switch" aria-label="切換住宅">
           <span id="igloo-house-number" role="status"></span>
           <button id="next-igloo" type="button">下一間</button>
         </div>
@@ -206,7 +207,7 @@
     </article>
     <article class="guide-card">
       <div class="guide-art" aria-hidden="true"><span class="badge"><i></i></span><span class="guide-arrow">⇄</span><span class="igloo-icon"></span></div>
-      <div><h3>把夥伴安排進空屋</h3><p>結束編輯後，快速點雪屋兩下。從左側隊伍挑選夥伴，按「入住雪屋」。右側會顯示住戶，也可以把牠們加回隊伍。小型雪屋可住 5 位夥伴。</p></div>
+      <div><h3>把夥伴安排進空屋</h3><p>結束編輯後，快速點住宅兩下。從左側隊伍挑選夥伴，按「入住」。右側會顯示住戶，也可以把牠們加回隊伍。小型雪屋可住 5 位夥伴。</p></div>
     </article>
   </section>
   <form method="dialog" class="guide-footer"><button id="finish-guide">開始散步</button></form>
@@ -284,6 +285,17 @@
     <div><h3>釣獲與商店</h3><p>到「釣獲回收」把魚換成魚幣，可買領地建築或企鵝裝飾。魚竿和魚餌用企鵝金幣購買。</p></div>
   </article>
   <form method="dialog" class="guide-footer"><button autofocus>開始釣魚</button></form>
+</dialog>
+<dialog id="companion-book" aria-labelledby="companion-book-title">
+  <header><h2 id="companion-book-title">夥伴圖鑑</h2><form method="dialog"><button aria-label="關閉夥伴圖鑑">×</button></form></header>
+  <div class="ice-book">
+    <ul id="companion-book-page" aria-label="夥伴"></ul>
+  </div>
+  <footer>
+    <button id="companion-book-prev" type="button">上一頁</button>
+    <span id="companion-book-progress" role="status"></span>
+    <button id="companion-book-next" type="button">下一頁</button>
+  </footer>
 </dialog>
 <script type="module" src="/src/main.ts"></script>
 <dialog id="inventory" aria-labelledby="inventory-title">

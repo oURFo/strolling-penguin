@@ -10,6 +10,7 @@ import { setupSaveSettings } from './save-settings'
 import { recordEventLogin, setupEvents, type CheckIns } from './events'
 import { setupChat } from './chat'
 import { setupInventory } from './inventory'
+import { companionEntry, setupCompanionBook } from './companion-book'
 import { fishingState, type FishingSave } from './fishing'
 import { setupFishing } from './fishing-ui'
 import { readTerritoryVisit, setupTerritoryShare } from './territory-share'
@@ -42,6 +43,7 @@ type StrollSave = {
   claimedMail?: string[]
   eventCheckIns?: CheckIns
   fishing?: FishingSave
+  companionBook?: string[]
 }
 
 function readStroll(): StrollSave | undefined {
@@ -140,6 +142,7 @@ async function boot() {
   let savedCheckIns = JSON.stringify(checkIns)
   const fishing = fishingState(saved?.fishing)
   let savedFishing = JSON.stringify(saved?.fishing)
+  const discovered = new Set<string>(Array.isArray(saved?.companionBook) ? saved.companionBook : [])
   const snowCoins = new SnowCoins(scene, snow, saved?.collectedCoins, saved?.openedChests)
   const chestReward = get('chest-reward')
   let chestRewardTimer: number | undefined
@@ -147,6 +150,16 @@ async function boot() {
   function saveStroll() {
     if (visit) return false
     const {x, y: z} = player.position
+    const collected = new Set(discovered)
+    for (const squad of colonies.squads) {
+      if (squad !== colonies.party && !squad.recallable) continue
+      for (const member of squad.members) {
+        if (member !== player) collected.add(companionEntry(member.snapshot()))
+      }
+    }
+    for (const home of territoryState.houses) {
+      for (const resident of home.residents) collected.add(companionEntry(resident))
+    }
     const state: StrollSave = {
       version: 1, time, offset: snow.offset.toArray(), colonies: colonies.snapshot(),
       footprints: prints.snapshot(time, x, z),
@@ -155,15 +168,19 @@ async function boot() {
       claimedMail: [...claimedMail],
       eventCheckIns: checkIns,
       fishing,
+      companionBook: [...collected],
     }
     try {
       const previous = readStroll()
       if (Array.isArray(previous?.claimedMail) && previous.claimedMail.some(id => !claimedMail.has(id))) return false
       if (JSON.stringify(previous?.eventCheckIns ?? {}) !== savedCheckIns) return false
       if (JSON.stringify(previous?.fishing) !== savedFishing) return false
+      for (const id of previous?.companionBook ?? []) collected.add(id)
+      state.companionBook = [...collected]
       localStorage.setItem(strollKey, JSON.stringify(state))
       savedCheckIns = JSON.stringify(checkIns)
       savedFishing = JSON.stringify(fishing)
+      for (const id of collected) discovered.add(id)
       return true
     } catch { return false }
   }
@@ -200,6 +217,10 @@ async function boot() {
     keys.clear()
     resetDrag()
   }
+  const companionBook = setupCompanionBook(discovered, () => player.snapshot(), entry => territory.companionPortrait(entry), () => {
+    pauseGameInput()
+    saveStroll()
+  })
   const fishingUI = setupFishing(fishing, () => territoryState.coins,
     amount => territory.addCoins(amount, false), saveStroll, activateAudio, () => audio.play('join'),
     tier => audio.fishingCatch(tier), territoryState.inventory, item => territory.inventoryThumbnail(item))
@@ -226,7 +247,7 @@ async function boot() {
       localStorage.setItem(guideKey(area), '1')
     } catch { /* The guide remains available through the help button. */ }
   }
-  const mailbox = setupMail(claimedMail, (reward, amount) => {
+  const {dialog: mailbox, refresh: refreshMail} = setupMail(claimedMail, (reward, amount) => {
     if (reward.kind === 'penguin-coins') territory.addCoins(amount, false)
     else territoryState.inventory[reward.item] = territoryState.itemCount(reward.item) + amount
   },
@@ -274,6 +295,7 @@ async function boot() {
       territory.open()
       loading.hidden = true
       territoryPage.hidden = false
+      void refreshMail()
       get('return-snow').focus()
       showGuide('territory', true)
     }, 480)
@@ -287,6 +309,7 @@ async function boot() {
     territoryPage.hidden = true
     territory.close()
     game.hidden = false
+    void refreshMail()
     game.prepend(renderer.domElement)
     resize()
     saveStroll()
@@ -329,7 +352,7 @@ async function boot() {
   get('help').addEventListener('click', () => showGuide('snow'))
   get('territory-help').addEventListener('click', () => showGuide('territory'))
   window.addEventListener('keydown', e => {
-    if (game.hidden || !controls.has(e.code) || help.open || mailbox.open || saveDialog.open || eventsDialog.open || chatDialog.open || inventoryDialog.open || fishingUI.dialog.open ||
+    if (game.hidden || !controls.has(e.code) || help.open || mailbox.open || saveDialog.open || eventsDialog.open || chatDialog.open || inventoryDialog.open || fishingUI.dialog.open || companionBook.open ||
         e.target === cameraDistance || e.ctrlKey || e.altKey || e.metaKey) return
     if (e.code === 'Space' && e.target instanceof HTMLButtonElement) return
     e.preventDefault()
@@ -484,7 +507,7 @@ async function boot() {
       territory.tick(dt)
       return
     }
-    if (help.open || eventsDialog.open || fishingUI.dialog.open) return
+    if (help.open || eventsDialog.open || fishingUI.dialog.open || companionBook.open) return
     time += dt
     const pressed = (...values: string[]) => values.some(key => keys.has(key))
     movement.set(Number(pressed('KeyD', 'ArrowRight')) - Number(pressed('KeyA', 'ArrowLeft')),

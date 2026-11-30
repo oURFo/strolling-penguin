@@ -1327,3 +1327,37 @@
   #fishing .fishing-scene *, #fishing-result, #fishing-result::after, .fishing-result-art img { animation: none; }
   #fishing-burst { display: none; }
 }
+#companion-book {
+  width: min(730px, calc(100% - 18px)); max-width: none; max-height: calc(100dvh - 18px);
+  padding: clamp(10px, 3vw, 23px); background: #e6f5fd;
+}
+#companion-book > header, #companion-book > footer { display: flex; align-items: center; justify-content: space-between; gap: 7px; }
+#companion-book h2 { font-size: clamp(23px, 5vw, 34px); }
+#companion-book form button, #companion-book footer button {
+  padding: 7px 11px; border: 1px solid #acd2e4; border-radius: 10px; background: #f3fcff; color: #234c65;
+}
+#companion-book footer button:disabled { opacity: .5; cursor: default; }
+#companion-book footer { margin-top: 11px; font-size: .8rem; }
+.ice-book {
+  position: relative; margin-top: 12px; padding: clamp(8px, 2vw, 15px);
+  border: 2px solid #f7feff; border-radius: 18px 18px 24px 24px;
+  background: linear-gradient(90deg, #cff0fd 0%, #fbfeff 46%, #98cce6 49.5%, #76b5d5 50%, #e6f9ff 51%, #f4fcff 60%, #bce5f8);
+  box-shadow: 0 5px 0 #86bad6, 0 9px 0 #619bbf, inset 0 -5px 9px #77b2d350;
+}
+#companion-book-page {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(4px, 1.6vw, 12px);
+  list-style: none; padding: 0; margin: 0;
+}
+#companion-book-page li {
+  position: relative; display: grid; justify-items: center; align-content: center;
+  min-width: 0; min-height: 95px; padding: 6px 2px; border: 1px solid #9fd5e9;
+  border-radius: 11px; color: #163e59; background: radial-gradient(ellipse, #fff, #c9f0ff88);
+  box-shadow: inset 0 0 11px #fff9;
+}
+#companion-book-page li:nth-child(4n+2) { margin-right: 4px; }
+#companion-book-page li:nth-child(4n+3) { margin-left: 4px; }
+#companion-book-page img { width: min(100%, 98px); aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 2px 6px #5dcefa); }
+#companion-book-page strong { max-width: 100%; overflow-wrap: anywhere; text-align: center; font-size: clamp(.61rem, 2.7vw, .91rem); }
+#companion-book-page small { position: absolute; top: 4px; left: 6px; color: #47748d; font-size: .58rem; }
+#companion-book-page li[data-acquired=false] { background: #b8d5e54a; color: #496a7c; }
+#companion-book-page li[data-acquired=false] img { filter: brightness(0); opacity: .55; }

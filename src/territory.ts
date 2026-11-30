@@ -359,6 +359,11 @@ export class Territory {
     return this.world.buildingThumbnail(ITEMS[item].building)
   }
 
+  companionPortrait(saved: PenguinSave) {
+    this.world ??= new TerritoryWorld(this.renderer, this.player, WIDTH, HEIGHT)
+    return this.world.portrait(saved, false, undefined, true)
+  }
+
   capture() {
     if (!this.page.hidden) return this.world?.capture()
   }
@@ -711,7 +716,7 @@ export class Territory {
     this.editButton.setAttribute('aria-pressed', String(this.editing))
     this.hint.textContent = info ? footprint && footprint.width ? `選擇${info.name}左上角，需要 ${footprint.width} × ${footprint.depth} 格。` : `選擇${info.name}的位置，可與建物重疊。`
       : this.editing ? '點建物或裝飾可移動、旋轉或回收。'
-      : this.state.houses.length ? '用方向鍵、WASD 或拖曳散步。點兩下雪屋管理住戶。' : '可在領地散步，或點右下角「建設」放置雪屋。'
+      : this.state.houses.length ? '用方向鍵、WASD 或拖曳散步。點兩下住宅可管理住戶。' : '可在領地散步，或點右下角「建設」放置住宅。'
     if (this.visiting) this.hint.textContent = '正在參觀分享的領地，可自由散步、旋轉鏡頭及縮放。'
     for (const house of this.state.houses) {
       if (this.visiting) break
@@ -791,7 +796,7 @@ export class Territory {
         render()
       }))
       members.forEach((member, i) => {
-        const button = row(team, member.snapshot(), i === 0, i === 0 ? '玩家企鵝' : `${speciesNames[member.species]} · 第 ${i + 1} 位`, '入住雪屋', () => {
+        const button = row(team, member.snapshot(), i === 0, i === 0 ? '玩家企鵝' : `${speciesNames[member.species]} · 第 ${i + 1} 位`, '入住', () => {
           if (house.residents.length >= info.capacity) return
           const stored = this.storeMember(member)
           if (!stored) return

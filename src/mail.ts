@@ -27,7 +27,9 @@ export function claimLetter(letter: Letter, claimed: Set<string>,
 
 export function setupMail(claimed: Set<string>, credit: (reward: MailReward, amount: number) => void,
   save: (id: string) => boolean, pauseInput: () => void) {
-  const letters = schedule as Letter[]
+  let letters = schedule as Letter[]
+  let deliveryTimer = 0
+  let refreshing = false
   const get = <E extends HTMLElement>(id: string) => document.getElementById(id) as E
   const toggle = get('settings-toggle')
   const mailButton = get('open-mail')
@@ -55,7 +57,7 @@ export function setupMail(claimed: Set<string>, credit: (reward: MailReward, amo
     mailButton.setAttribute('aria-label', '信箱' + unreadLabel)
     if (!dialog.open) return
     empty.hidden = !!active.length
-    if (selected && !active.includes(selected)) selected = undefined
+    if (selected) selected = active.find(letter => letter.id === selected?.id)
     detail.hidden = !selected
     const items = active.map(letter => {
       const item = document.createElement('li')
@@ -126,13 +128,38 @@ export function setupMail(claimed: Set<string>, credit: (reward: MailReward, amo
     nextButton?.focus()
   }
   function refreshAtNextDelivery() {
+    window.clearTimeout(deliveryTimer)
     render()
     const now = Date.now()
     const next = Math.min(...letters.flatMap(letter => [letter.triggerAt, letter.expiresAt ?? ''])
       .map(value => Date.parse(value)).filter(time => time > now))
-    if (Number.isFinite(next)) window.setTimeout(refreshAtNextDelivery, Math.min(2_147_483_647, next - now))
+    if (Number.isFinite(next)) deliveryTimer = window.setTimeout(refreshAtNextDelivery, Math.min(2_147_483_647, next - now))
+  }
+  async function refresh() {
+    refreshAtNextDelivery()
+    if (refreshing) return
+    refreshing = true
+    try {
+      const response = await fetch(import.meta.env.BASE_URL + 'mail-schedule.json', {
+        cache: 'no-store', signal: AbortSignal.timeout(5000),
+      })
+      if (!response.ok) return
+      const latest: unknown = await response.json()
+      if (!Array.isArray(latest) || !latest.every(letter =>
+        letter && typeof letter.id === 'string' && typeof letter.title === 'string' && typeof letter.body === 'string' &&
+        typeof letter.triggerAt === 'string' && Number.isFinite(Date.parse(letter.triggerAt)) &&
+        (letter.expiresAt === undefined || (typeof letter.expiresAt === 'string' && Number.isFinite(Date.parse(letter.expiresAt)))) &&
+        Number.isSafeInteger(letter.reward?.amount) && letter.reward.amount > 0 &&
+        (letter.reward.kind === 'penguin-coins' || (letter.reward.kind === 'inventory-item' && Object.hasOwn(ITEMS, letter.reward.item))))) return
+      letters = latest
+      refreshAtNextDelivery()
+    } catch {
+      // The bundled schedule remains usable offline.
+    } finally {
+      refreshing = false
+    }
   }
   window.addEventListener('focus', render)
   refreshAtNextDelivery()
-  return dialog
+  return {dialog, refresh}
 }
