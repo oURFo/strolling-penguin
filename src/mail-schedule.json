@@ -11,18 +11,6 @@
     }
   },
   {
-    "expiresAt": "2026-11-30T00:00:00+08:00",
-    "id": "weekend-cheer-2026-11-27",
-    "title": "周末小開心",
-    "reward": {
-      "kind": "inventory-item",
-      "item": "christmas-wheel",
-      "amount": 1
-    },
-    "body": "其實就只是想要發信",
-    "triggerAt": "2026-11-27T14:30:00+08:00"
-  },
-  {
     "title": "雪地寶箱發送中",
     "expiresAt": "2027-01-01T00:00:00+08:00",
     "reward": {
@@ -34,15 +22,14 @@
     "id": "snow-treasure-2026-11-27"
   },
   {
-    "title": "水瀨應援",
-    "triggerAt": "2026-11-28T19:08:47+08:00",
     "reward": {
-      "amount": 1,
-      "item": "otter-statue",
-      "kind": "inventory-item"
+      "amount": 66,
+      "kind": "penguin-coins"
     },
-    "expiresAt": "2026-11-29T00:00:00+08:00",
-    "id": "otter-cheer-2026-11-28",
-    "body": "懂得就懂"
+    "expiresAt": "2026-12-07T00:00:00+08:00",
+    "body": "想找個地方悠閒釣魚嗎？現在只要走到企鵝領地的釣魚池旁，點一下「釣魚」，就能在冰洞旁拋竿。第一次進入會有新手教學，跟著浮標和拉力提示，就能試著釣起第一尾魚！\n\n釣到的魚可以回收成魚幣，再到釣魚商店換領地建築、火箭背包或貓咪布偶裝。這封信也附上 66 枚企鵝金幣，可以拿去添購魚竿和魚餌。祝你釣到好魚！",
+    "id": "ice-fishing-launch-2026-11-30",
+    "triggerAt": "2026-11-30T00:00:00+08:00",
+    "title": "冰洞釣魚開放啦！"
   }
 ]
