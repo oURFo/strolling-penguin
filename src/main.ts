@@ -10,6 +10,8 @@ import { setupSaveSettings } from './save-settings'
 import { recordEventLogin, setupEvents, type CheckIns } from './events'
 import { setupChat } from './chat'
 import { setupInventory } from './inventory'
+import { fishingState, type FishingSave } from './fishing'
+import { setupFishing } from './fishing-ui'
 import { readTerritoryVisit, setupTerritoryShare } from './territory-share'
 import { ITEMS } from './items'
 import type { Penguin } from './penguin'
@@ -39,6 +41,7 @@ type StrollSave = {
   openedChests?: string[]
   claimedMail?: string[]
   eventCheckIns?: CheckIns
+  fishing?: FishingSave
 }
 
 function readStroll(): StrollSave | undefined {
@@ -131,9 +134,12 @@ async function boot() {
   }
   const player = colonies.player
   const territoryState = new TerritoryState(visit ?? saved?.territory)
+  player.equipAccessory(visit ? new TerritoryState(saved?.territory).accessory : territoryState.accessory)
   const claimedMail = new Set(Array.isArray(saved?.claimedMail) ? saved.claimedMail : [])
   const checkIns: CheckIns = saved?.eventCheckIns ?? {}
   let savedCheckIns = JSON.stringify(checkIns)
+  const fishing = fishingState(saved?.fishing)
+  let savedFishing = JSON.stringify(saved?.fishing)
   const snowCoins = new SnowCoins(scene, snow, saved?.collectedCoins, saved?.openedChests)
   const chestReward = get('chest-reward')
   let chestRewardTimer: number | undefined
@@ -148,13 +154,16 @@ async function boot() {
       openedChests: [...snowCoins.openedChests],
       claimedMail: [...claimedMail],
       eventCheckIns: checkIns,
+      fishing,
     }
     try {
       const previous = readStroll()
       if (Array.isArray(previous?.claimedMail) && previous.claimedMail.some(id => !claimedMail.has(id))) return false
       if (JSON.stringify(previous?.eventCheckIns ?? {}) !== savedCheckIns) return false
+      if (JSON.stringify(previous?.fishing) !== savedFishing) return false
       localStorage.setItem(strollKey, JSON.stringify(state))
       savedCheckIns = JSON.stringify(checkIns)
+      savedFishing = JSON.stringify(fishing)
       return true
     } catch { return false }
   }
@@ -173,7 +182,7 @@ async function boot() {
   const territory = new Territory(territoryState, () => colonies.party.members,
     member => colonies.storeMember(member), member => colonies.releaseMember(member, time), saveStroll,
     renderer, player, activateAudio, () => audio.step(),
-    (selected, style) => colonies.research(selected, style, time, saveStroll), !!visit)
+    (selected, style) => colonies.research(selected, style, time, saveStroll), page => fishingUI.open(page), !!visit)
   setupTerritoryShare(() => territoryState.houses, () => territory.capture())
   const settleStallIncome = () => { if (!visit) territory.settleStallIncome() }
   settleStallIncome()
@@ -191,6 +200,12 @@ async function boot() {
     keys.clear()
     resetDrag()
   }
+  const fishingUI = setupFishing(fishing, () => territoryState.coins,
+    amount => territory.addCoins(amount, false), saveStroll, activateAudio, () => audio.play('join'),
+    tier => audio.fishingCatch(tier), territoryState.inventory, item => territory.inventoryThumbnail(item))
+  fishingUI.dialog.addEventListener('close', () => {
+    if (!territoryPage.hidden) get('territory-view').focus()
+  })
   const guideKey = (area: string) => `strolling-penguin-guide-${area}`
   const guideSeen = new Set<string>()
   function showGuide(area: 'snow' | 'territory', automatic = false) {
@@ -220,7 +235,7 @@ async function boot() {
   const chatDialog = setupChat(pauseGameInput)
   const inventoryDialog = setupInventory(pauseGameInput, id => territoryState.itemCount(id),
     () => !territoryPage.hidden, id => territory.useInventoryItem(id), id => territory.sellInventoryItem(id),
-    id => territory.inventoryThumbnail(id))
+    id => territory.inventoryThumbnail(id), () => territoryState.accessory)
   const {dialog: eventsDialog, refresh: refreshEvents} = setupEvents(pauseGameInput, checkIns, amount => territory.addCoins(amount, false), saveStroll)
   let checkInTimer: number
   function refreshDailyCheckIn() {
@@ -314,7 +329,7 @@ async function boot() {
   get('help').addEventListener('click', () => showGuide('snow'))
   get('territory-help').addEventListener('click', () => showGuide('territory'))
   window.addEventListener('keydown', e => {
-    if (game.hidden || !controls.has(e.code) || help.open || mailbox.open || saveDialog.open || eventsDialog.open || chatDialog.open || inventoryDialog.open ||
+    if (game.hidden || !controls.has(e.code) || help.open || mailbox.open || saveDialog.open || eventsDialog.open || chatDialog.open || inventoryDialog.open || fishingUI.dialog.open ||
         e.target === cameraDistance || e.ctrlKey || e.altKey || e.metaKey) return
     if (e.code === 'Space' && e.target instanceof HTMLButtonElement) return
     e.preventDefault()
@@ -469,7 +484,7 @@ async function boot() {
       territory.tick(dt)
       return
     }
-    if (help.open || eventsDialog.open) return
+    if (help.open || eventsDialog.open || fishingUI.dialog.open) return
     time += dt
     const pressed = (...values: string[]) => values.some(key => keys.has(key))
     movement.set(Number(pressed('KeyD', 'ArrowRight')) - Number(pressed('KeyA', 'ArrowLeft')),

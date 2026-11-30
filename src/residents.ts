@@ -164,6 +164,10 @@ export class Residents {
           animal.restPose = animal.chick ? 'hop' : 'look-up'
           if (animal.chick) outing.phase = 'playing-in-snow'
         }
+        if (kind === 'aurora-fish-lamp' || kind === 'ice-aquarium' || kind === 'snow-fish-market') {
+          animal.restPose = kind === 'snow-fish-market' ? 'chat' : 'look-up'
+          outing.until = time + 4 + Math.random() * 3
+        }
       } else if (arrived || time >= outing.until) {
         outing.visit = undefined
         outing.phase = 'pausing'
@@ -251,7 +255,7 @@ export class Residents {
         return (buildingKind(item) !== 'filter' || outing.animal.species === 'penguin') &&
           (center.x * this.tile - this.door.x) ** 2 + (center.y * this.tile - this.door.y) ** 2 <
             (item.kind === 'christmas-wheel' ? 26 : 12) ** 2 &&
-          visitors < (item.kind === 'christmas-tree' || item.kind === 'snow-machine' ? 3 : 1)
+          visitors < (item.kind === 'christmas-tree' || item.kind === 'snow-machine' || item.kind === 'ice-aquarium' ? 3 : 1)
       })
       if (choices.length) {
         const item = choices[Math.floor(Math.random() * choices.length)]
@@ -260,7 +264,7 @@ export class Residents {
         const z = center.y * this.tile
         const filter = buildingKind(item) === 'filter'
         const stall = isStall(item.kind)
-        const front = filter || stall || item.kind === 'christmas-wheel'
+        const front = filter || stall || item.kind === 'christmas-wheel' || item.kind === 'snow-fish-market'
         const reach = stall || item.kind === 'christmas-wheel' ? this.tile + .75 : item.kind === 'snow-machine' ? (outing.animal.chick ? 1.92 : 3.45)
           : buildingInfo(item).radius * this.tile + (filter ? .45 : .56)
         this.waypoint.set(outing.animal.position.x - x, outing.animal.position.y - z)

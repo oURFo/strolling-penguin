@@ -8,9 +8,13 @@ export const CHRISTMAS_STARS = {
 } as const
 export const isChristmasStar = (kind: string): kind is keyof typeof CHRISTMAS_STARS =>
   Object.hasOwn(CHRISTMAS_STARS, kind)
-export const isInventoryBuilding = (kind: BuildKind) => kind === 'christmas-wheel' || kind === 'otter-statue' || isChristmasStar(kind)
+export const isInventoryBuilding = (kind: BuildKind) => kind === 'christmas-wheel' || kind === 'otter-statue' ||
+  kind === 'aurora-fish-lamp' || kind === 'ice-aquarium' || kind === 'snow-fish-market' || isChristmasStar(kind)
 
 export const BUILDINGS = {
+  'aurora-fish-lamp': {name: '極光魚燈', category: '裝飾', size: 1, radius: .5, capacity: 0, cost: 0},
+  'ice-aquarium': {name: '冰晶水族箱', category: '裝飾', size: 2, radius: 1, capacity: 0, cost: 0},
+  'snow-fish-market': {name: '雪地魚市場', category: '功能', size: 3, depth: 2, radius: 1.6, capacity: 0, cost: 0},
   'christmas-star-red': {name: '聖誕星星（紅）', category: '裝飾', size: 0, radius: 0, capacity: 0, cost: 0},
   'christmas-star-green': {name: '聖誕星星（綠）', category: '裝飾', size: 0, radius: 0, capacity: 0, cost: 0},
   'christmas-star-blue': {name: '聖誕星星（藍）', category: '裝飾', size: 0, radius: 0, capacity: 0, cost: 0},
@@ -40,7 +44,7 @@ export type BuildKind = keyof typeof BUILDINGS
 export type BuildCategory = (typeof BUILDINGS)[BuildKind]['category']
 export type StallKind = 'fish-stall' | 'ice-stall'
 export const isStall = (kind?: BuildKind): kind is StallKind => kind === 'fish-stall' || kind === 'ice-stall'
-export const rotatesOnGrid = (kind?: BuildKind) => isStall(kind) || kind === 'christmas-wheel'
+export const rotatesOnGrid = (kind?: BuildKind) => isStall(kind) || kind === 'christmas-wheel' || kind === 'snow-fish-market'
 export const WHEEL_PERIOD = 18
 export const WHEEL_SEATS = 6
 export const WHEEL_RADIUS = 3.65
@@ -77,6 +81,8 @@ export const TERRITORY_TILE = 3.1
 // Local model units: half width, half depth, then optional forward offset.
 type CollisionPart = readonly [halfWidth: number, halfDepth: number, forward?: number, box?: true]
 const collisionParts: Record<BuildKind, readonly CollisionPart[]> = {
+  'aurora-fish-lamp': [[.69, .55]], 'ice-aquarium': [[2.33, 1.65, 0, true]],
+  'snow-fish-market': [[3.6, 2.22, 0, true]],
   'christmas-star-red': [],
   'christmas-star-green': [],
   'christmas-star-blue': [],

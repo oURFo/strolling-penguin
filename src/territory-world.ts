@@ -111,7 +111,7 @@ export class TerritoryWorld {
   private portraitScene?: T.Scene
   private portraitTarget?: T.WebGLRenderTarget
 
-  constructor(private renderer: T.WebGLRenderer, player: Penguin, private width: number, private height: number) {
+  constructor(private renderer: T.WebGLRenderer, private player: Penguin, private width: number, private height: number) {
     this.scene.background = this.sky
     this.scene.fog = this.fog
     this.sun.position.set(-7, 9, 4)
@@ -195,6 +195,7 @@ export class TerritoryWorld {
       light.position.copy(source.model.position)
       light.position.y += source.lamp.height
       light.distance = source.lamp.range
+      light.color.setHex(source.lamp.color ?? 0xffca83)
       light.intensity = source.lamp.intensity * this.night
     }
     statues.sort((a, b) => a.delta - b.delta)
@@ -373,7 +374,7 @@ export class TerritoryWorld {
     return photo
   }
 
-  render(view: HTMLElement, position: PlotCell, dx: number, dy: number, dt: number, zoom: number, angle: number) {
+  render(view: HTMLElement, position: PlotCell, dx: number, dy: number, dt: number, zoom: number, angle: number, aquarium?: Building) {
     const w = view.clientWidth, h = view.clientHeight
     if (w < 1 || h < 1) return false
     if (w !== this.w || h !== this.h) {
@@ -388,11 +389,12 @@ export class TerritoryWorld {
     this.updateLighting(dt)
     const x = position.x * TERRITORY_TILE
     const z = position.y * TERRITORY_TILE
+    this.avatar.equipAccessory(this.player.accessory)
     this.avatar.speed = 0
     this.target.set(x, z)
     if (dx || dy) {
       this.avatar.faceToward(this.target.set(x + dx, z + dy), dt)
-      this.avatar.speed = Math.min(WALK, Math.hypot(dx, dy) * TERRITORY_TILE / Math.max(dt, .001))
+      this.avatar.speed = Math.min(WALK * this.avatar.speedMultiplier, Math.hypot(dx, dy) * TERRITORY_TILE / Math.max(dt, .001))
     }
     this.avatar.position.set(x, z)
     const ground = this.snow.height(x, z)
@@ -411,7 +413,13 @@ export class TerritoryWorld {
         this.focus.set(this.point.x, this.point.y + .55, this.point.z)
       }
     }
-    const distance = 2 * zoom * (this.camera.aspect < .85 ? 1.15 : 1)
+    const aquariumModel = aquarium && this.houses.get(aquarium.id)
+    if (aquariumModel) {
+      this.focus.copy(aquariumModel.position)
+      this.focus.y += 1.30
+      angle += aquariumModel.rotation.y
+    }
+    const distance = (aquariumModel ? .45 : 2) * zoom * (this.camera.aspect < .85 ? 1.15 : 1)
     this.camera.position.set(this.focus.x + Math.sin(angle) * 12.8 * distance,
       this.focus.y + (this.riding ? 4.4 : 9.15) * distance, this.focus.z + Math.cos(angle) * 12.8 * distance)
     this.camera.lookAt(this.focus)
@@ -431,15 +439,17 @@ export class TerritoryWorld {
     this.updateLighting(0, true)
   }
 
-  portrait(saved: PenguinSave, leader: boolean) {
-    const key = `${saved.species ?? 'penguin'}:${saved.seed}:${saved.style ?? 0}:${leader}`
+  portrait(saved: PenguinSave, leader: boolean, gear?: Penguin['accessory']) {
+    const key = `${saved.species ?? 'penguin'}:${saved.seed}:${saved.style ?? 0}:${leader}:${gear ?? ''}`
     const cached = this.portraits.get(key)
     if (cached) return cached
     const scene = this.thumbnailScene()
     const animal = createAnimal(scene, 0, 0, 'follow', leader, saved.seed, saved.species)
     if (saved.style !== undefined) animal.wearStyle(saved.style)
+    if (gear) animal.equipAccessory(gear)
     try {
-      const url = this.renderThumbnail(scene, animal.root, new T.Vector3(4.1, 2.1, 6.3), 104, .48)
+      const view = gear === 'rocket-pack' ? new T.Vector3(5, 2.3, -6.3) : new T.Vector3(4.1, 2.1, 6.3)
+      const url = this.renderThumbnail(scene, animal.root, view, 104, .48)
       this.portraits.set(key, url)
       if (this.portraits.size > 160) this.portraits.delete(this.portraits.keys().next().value!)
       return url

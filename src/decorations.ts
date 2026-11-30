@@ -273,9 +273,10 @@ function pathLamp(group: T.Group, tall: boolean) {
 }
 
 export function lightPathLamp(model: T.Group, night: number) {
-  const lamp = model.userData.lamp as {glass: T.Mesh, height: number, range: number, intensity: number} | undefined
+  const lamp = model.userData.lamp as {glass: T.Mesh, height: number, range: number, intensity: number,
+    color?: number, glow?: T.Material, off?: T.Material} | undefined
   if (!lamp) return
-  lamp.glass.material = night > .1 ? lampGlow : lampGlass
+  lamp.glass.material = night > .1 ? lamp.glow ?? lampGlow : lamp.off ?? lampGlass
   return lamp
 }
 
@@ -426,6 +427,76 @@ function otterStatue(group: T.Group) {
   group.userData.statueSpotlights = {lenses, target} satisfies StatueSpotlights
 }
 
+const auroraGlow = new T.MeshStandardMaterial({color: 0x61e9d2, emissive: 0x36baab, emissiveIntensity: 2.0})
+const aquariumGlass = new T.MeshPhysicalMaterial({color: 0x9de5fb, transparent: true, opacity: .15,
+  roughness: .19, depthWrite: false})
+const aquariumFishColors = [festiveGold, festiveRed, ice, evergreen]
+
+function fishModel(material: T.Material, size: number) {
+  const model = new T.Group()
+  part(model, round, material, 0, 0, 0, .50, .22, .13)
+  part(model, cone, material, -.47, 0, 0, .20, .31, .11).rotation.z = -Math.PI / 2
+  part(model, round, charcoal, .31, .069, .095, .043, .042, .026)
+  part(model, round, charcoal, .31, .069, -.095, .043, .042, .026)
+  model.scale.setScalar(size)
+  return model
+}
+
+function auroraFishLamp(group: T.Group) {
+  part(group, tankCylinder, ice, 0, .16, 0, .61, .32, .52)
+  part(group, tankCylinder, machine, -.36, 1.03, 0, .068, 1.72, .068)
+  part(group, cube, machine, -.085, 1.91, 0, .68, .115, .11)
+  part(group, cube, machine, .24, 1.72, 0, .042, .39, .042)
+  const fish = fishModel(lightIce, .94)
+  fish.position.set(.21, 1.38, 0)
+  group.add(fish)
+  group.userData.lamp = {glass: fish.children[0], height: 1.38, range: 8, intensity: 21,
+    color: 0x56e8d1, glow: auroraGlow, off: lightIce}
+}
+
+function iceAquarium(group: T.Group) {
+  part(group, cube, machine, 0, .22, 0, 4.66, .44, 3.30)
+  part(group, cube, lightIce, 0, .48, 0, 4.55, .14, 3.18)
+  part(group, cube, aquariumGlass, 0, 1.37, 0, 4.4, 1.64, 3.04).renderOrder = 2
+  part(group, cube, ice, 0, 2.24, 0, 4.65, .14, 3.25)
+  for (const x of [-2.18, 2.18]) for (const z of [-1.50, 1.50]) {
+    part(group, cube, lightIce, x, 1.37, z, .11, 1.78, .11)
+  }
+  for (const x of [-1.5, -.8, 1.4]) {
+    part(group, pebble, lightIce, x, .68, -.77, .32, .25, .27)
+    part(group, round, evergreen, x + .28, .84, -.83, .078, .33, .082).rotation.z = .33
+  }
+  group.userData.aquariumFish = aquariumFishColors.map((material, i) => {
+    const fish = fishModel(material, .74 + i % 2 * .16)
+    group.add(fish)
+    return fish
+  })
+  animateDecoration(group, 0)
+}
+
+function snowFishMarket(group: T.Group) {
+  part(group, cube, ice, 0, .21, 0, 7.2, .42, 4.44)
+  part(group, cube, pale, 0, .42, 0, 7.0, .14, 4.31)
+  const vendor = new T.Group()
+  vendor.scale.set(.87, .91, .69)
+  stallModel(vendor, 'ice-stall')
+  group.add(vendor)
+  group.userData.vendor = vendor.userData.vendor
+  for (const side of [-1, 1]) {
+    part(group, cube, wood, side * 2.07, .73, .38, 1.9, .51, 1.55)
+    part(group, cube, pale, side * 2.07, 1.035, .38, 1.78, .11, 1.43)
+    for (let i = 0; i < 3; i++) {
+      const fish = fishModel(aquariumFishColors[i], .52)
+      fish.position.set(side * 2.07, 1.16, -.04 + i * .39)
+      fish.rotation.x = Math.PI / 2
+      group.add(fish)
+    }
+  }
+  const sign = fishModel(festiveGold, 1.4)
+  sign.position.set(0, 3.49, .55)
+  group.add(sign)
+}
+
 export function decorationModel(kind: BuildKind) {
   const group = new T.Group()
   if (isChristmasStar(kind)) {
@@ -439,6 +510,12 @@ export function decorationModel(kind: BuildKind) {
     aura.visible = false
     group.add(aura)
     group.userData.floatingStar = {mesh, aura, materials, height: mesh.position.y}
+  } else if (kind === 'aurora-fish-lamp') {
+    auroraFishLamp(group)
+  } else if (kind === 'ice-aquarium') {
+    iceAquarium(group)
+  } else if (kind === 'snow-fish-market') {
+    snowFishMarket(group)
   } else if (kind === 'christmas-wheel') {
     christmasWheel(group)
   } else if (isStall(kind)) {
@@ -518,6 +595,12 @@ export function decorationModel(kind: BuildKind) {
 }
 
 export function animateDecoration(group: T.Group, time: number, particles = true, night = 0) {
+  const swimmers = group.userData.aquariumFish as T.Group[] | undefined
+  swimmers?.forEach((fish, i) => {
+    const phase = time * (.68 + i * .07) + i * Math.PI / 2
+    fish.position.set(Math.sin(phase) * 1.34, 1.07 + i * .215 + Math.sin(phase * 2) * .10, Math.cos(phase) * .91)
+    fish.rotation.y = Math.atan2(Math.sin(phase) * .91, Math.cos(phase) * 1.34)
+  })
   const floating = group.userData.floatingStar
   if (floating) {
     const {mesh, aura, materials, height} = floating

@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { type Snowfield, type SnowParticles, type Footprints, random, SEA_LEVEL, softDot } from './snow'
 import { dressPenguin, stylePose, PENGUIN_STYLES } from './penguin-styles'
+import { playerAccessory } from './player-accessory'
+import type { AccessoryId } from './items'
 
 export type Status = 'solo' | 'leader' | 'follow' | 'trip' | 'dream' | 'stray'
 export type RestPose = 'tumble' | 'dream' | 'hop' | 'chat' | 'fish' | 'drink' | 'look-up'
@@ -105,6 +107,27 @@ export class Penguin {
   private outfit?: ReturnType<typeof dressPenguin>
   private outfitStrength = 0
   private style?: number
+  accessory?: AccessoryId
+  private gear?: ReturnType<typeof playerAccessory>
+  private hover = 0
+  private nextJetPuff = 0
+
+  get speedMultiplier() { return this.accessory === 'rocket-pack' ? 1.12 : 1 }
+
+  equipAccessory(id?: AccessoryId) {
+    if (this.accessory === id) return
+    if (this.gear) {
+      this.gear.body.removeFromParent()
+      this.gear.head.removeFromParent()
+      for (const paw of this.gear.paws) paw.removeFromParent()
+    }
+    this.accessory = id
+    this.gear = id ? playerAccessory(id) : undefined
+    if (!this.gear) return
+    this.body.add(this.gear.body, ...this.gear.paws)
+    this.head.add(this.gear.head)
+    this.gear.paws.forEach((paw, index) => paw.position.copy(this.feet[index].position))
+  }
 
   wearStyle(id: number, persist = true) {
     const style = Number.isInteger(id) ? PENGUIN_STYLES[id - 1] : undefined
@@ -196,6 +219,7 @@ export class Penguin {
   }
 
   showInCabin(x: number, y: number, z: number, angle: number) {
+    for (const flame of this.gear?.flames ?? []) flame.visible = false
     this.root.position.set(x, y, z)
     this.root.rotation.set(0, angle, 0)
     if (this.species === 'penguin') {
@@ -232,7 +256,9 @@ export class Penguin {
   animate(dt: number, time: number, snow: Snowfield, prints: Footprints, particles: SnowParticles) {
     const {x, y: z} = this.position
     const ground = snow.height(x, z)
-    const water = ground < SEA_LEVEL
+    const overWater = ground < SEA_LEVEL
+    const rocket = this.accessory === 'rocket-pack'
+    const water = overWater && !rocket
     if (this.waterKnown && water !== this.swimming) {
       this.shoreHeight = this.root.position.y
       this.shoreTime = .58
@@ -286,21 +312,34 @@ export class Penguin {
     this.diveDepth = water ? T.MathUtils.lerp(this.diveDepth, dive, 1 - Math.exp(-dt * 4.5)) : 0
     const mediumHeight = water ? Math.max(ground + .08, SEA_LEVEL - floatDepth - this.diveDepth)
       + Math.sin(time * 4.1 + this.idleSeed) * .048
-      : ground + Math.sin(this.tilt) * .32
+      : (overWater ? SEA_LEVEL : ground) + Math.sin(this.tilt) * .32
     this.shoreTime = Math.max(0, this.shoreTime - dt)
     const crossing = 1 - this.shoreTime / .58
     const y = T.MathUtils.lerp(this.shoreHeight, mediumHeight, T.MathUtils.smoothstep(crossing, 0, 1))
       + Math.sin(crossing * Math.PI) * (water ? .45 : .56)
-    this.root.position.set(x, y + recoveryHop + (water ? bounce * .25 : bounce + (outfitPose?.hop ?? 0)), z)
-    const groundNormal = water ? up : snow.slope(x, z, slope)
+    const jetActive = rocket && !stumble
+    this.hover = T.MathUtils.lerp(this.hover, jetActive ? .96 + Math.sin(time * 4.8) * .085 : 0, blend)
+    this.root.position.set(x, y + recoveryHop + this.hover + (water ? bounce * .25 : jetActive ? 0 : bounce + (outfitPose?.hop ?? 0)), z)
+    this.gear?.flames.forEach((flame, index) => {
+      flame.visible = jetActive
+      flame.scale.y = (moving ? 1.23 : .78) + Math.sin(time * 39 + index * 2) * .19
+    })
+    if (this.gear?.tail) this.gear.tail.rotation.y = Math.sin(time * (moving ? 5 : 2.3)) * .23
+    const groundNormal = overWater ? up : snow.slope(x, z, slope)
     this.root.quaternion.setFromUnitVectors(up, groundNormal)
       .multiply(heading.setFromAxisAngle(up, this.angle))
     this.shadow.position.set(x, ground + .02, z)
-    this.shadow.visible = !water
+    this.shadow.visible = !overWater
     this.shadow.quaternion.setFromUnitVectors(up, groundNormal)
     if (this.species !== 'penguin') this.shadow.quaternion.multiply(heading)
     const sway = Math.sin(this.phase) * this.gait
-    this.body.rotation.set(this.tilt, 0, sway * .17 + (idle ? breath * .022 : 0) + (outfitPose?.lean ?? 0))
+    this.body.rotation.set(this.tilt + (jetActive && moving ? .16 : 0), 0,
+      (jetActive ? 0 : sway * .17) + (idle ? breath * .022 : 0) + (outfitPose?.lean ?? 0))
+    if (jetActive && !overWater && time >= this.nextJetPuff) {
+      this.nextJetPuff = time + (moving ? .16 : .28)
+      particles.burst(x - Math.sin(this.angle) * .38, ground + .05,
+        z - Math.cos(this.angle) * .38, moving ? 4 : 2, .62)
+    }
     const pitch = this.honk > 0 ? -.24 : water ? -.47 + Math.sin(this.phase) * .09 : this.restPose === 'fish' ? .18 + Math.sin(time * 2) * .07 : this.restPose === 'drink' ? .20 : dream ? -.22 + Math.sin(time * 2) * .13
       : this.restPose === 'look-up' ? -.38 : chatting ? Math.sin(time * 8 + this.idleSeed) * .13 : idle ? this.idlePitch : -.035
     const yaw = dream ? Math.sin(time * 2.1) * .45 : idle && !chatting ? this.idleYaw : 0
@@ -317,9 +356,10 @@ export class Penguin {
       this.pupils[i].visible = !dream && !stumble && blink < .45
     })
     this.feet.forEach((mesh, i) => {
-      const step = Math.sin(this.phase + i * Math.PI) * this.gait
+      const step = jetActive ? 0 : Math.sin(this.phase + i * Math.PI) * this.gait
       mesh.position.y = .071 + Math.max(0, step) * .17
       mesh.position.z = .094 + step * .13
+      this.gear?.paws[i].position.copy(mesh.position)
       const paddle = water ? Math.sin(time * (moving ? 11 : 4) + i * Math.PI) * (moving ? .81 : .25) : 0
       this.wings[i].rotation.x = water ? paddle : -step * .34
       if (this.restPose === 'fish' && i === 1) this.wings[i].rotation.x = -.80 + Math.sin(time * 3) * .12
@@ -336,7 +376,7 @@ export class Penguin {
       }
       return
     }
-    if (!moving || this.shoreTime > 0) return
+    if (!moving || this.shoreTime > 0 || jetActive) return
     this.distance += this.speed * dt
     if (this.distance < stride) return
     this.distance %= stride

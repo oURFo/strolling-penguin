@@ -2,7 +2,7 @@ import type { Penguin, PenguinSave } from './penguin'
 import type { WebGLRenderer } from 'three'
 import { TerritoryWorld, TERRITORY_TILE } from './territory-world'
 import { bindCameraZoom } from './camera-zoom'
-import { ITEMS, type ItemId } from './items'
+import { ITEMS, isAccessory, type AccessoryId, type ItemId } from './items'
 import { setupResearch } from './research'
 import { BUILDINGS, BUILD_SUBCATEGORIES, buildingFootprint, buildingInfo, buildingKind, buildingSubcategory, isStall, isInventoryBuilding, rotatesOnGrid, propBlocks, wheelBoardingDistance,
   buildingCenter, type Building, type BuildCategory, type BuildKind, type BuildSubcategory, type Cell, type StallKind } from './buildings'
@@ -12,7 +12,7 @@ export const TERRITORY_HEIGHT = 24
 const WIDTH = TERRITORY_WIDTH
 const HEIGHT = TERRITORY_HEIGHT
 const STALL_HOUR = 60 * 60 * 1000
-export type TerritorySave = {coins: number, houses: Building[], position?: Cell, pondGrid?: true, inventory?: Partial<Record<ItemId, number>>}
+export type TerritorySave = {coins: number, houses: Building[], position?: Cell, pondGrid?: true, inventory?: Partial<Record<ItemId, number>>, accessory?: AccessoryId}
 const speciesNames = {penguin: '企鵝', seal: '海豹', mammoth: '長毛象', 'saber-tooth': '劍齒虎'}
 const clampWalk = (value: number, maximum: number) => Math.max(.39, Math.min(maximum - .39, value))
 const turn = (rotation = 0, kind?: BuildKind) => (rotation + (rotatesOnGrid(kind) ? 2 : 1)) % 8
@@ -24,6 +24,7 @@ export class TerritoryState {
   houses: Building[]
   position: Cell
   inventory: Partial<Record<ItemId, number>>
+  accessory?: AccessoryId
 
   get residentCount() {
     return this.houses.reduce((total, house) => total + house.residents.length, 0)
@@ -31,6 +32,7 @@ export class TerritoryState {
 
   constructor(saved?: TerritorySave) {
     this.inventory = {...saved?.inventory}
+    if (isAccessory(saved?.accessory) && this.itemCount(saved.accessory)) this.accessory = saved.accessory
     this.coins = Number.isSafeInteger(saved?.coins) ? Math.max(0, saved!.coins) : 0
     this.houses = Array.isArray(saved?.houses) ? saved.houses : []
     const savedPosition = saved?.position
@@ -116,7 +118,7 @@ export class TerritoryState {
     if (moving) {
       Object.assign(moving, cell, {rotation})
     } else {
-      if (item ? ITEMS[item].building !== kind || !this.itemCount(item) : isInventoryBuilding(kind)) return false
+      if (item ? isAccessory(item) || ITEMS[item].building !== kind || !this.itemCount(item) : isInventoryBuilding(kind)) return false
       const cost = item ? 0 : BUILDINGS[kind].cost
       if (this.coins < cost) return false
       const id = 1 + this.houses.reduce((max, house) => Math.max(max, house.id), 0)
@@ -229,18 +231,35 @@ export class Territory {
   private subcategory: BuildSubcategory = '一般'
   private rotation = 0
   private selected?: Building
+  private viewingAquarium?: Building
 
   constructor(readonly state: TerritoryState, private team: () => Penguin[],
     private storeMember: (member: Penguin) => PenguinSave | undefined,
-    private returnMember: (saved: PenguinSave) => void, private save: () => void,
+    private returnMember: (saved: PenguinSave) => void, private save: () => boolean,
     private renderer: WebGLRenderer, private player: Penguin,
     private activateAudio: () => void, private stepAudio: () => void,
-    exchange: (selected: ReadonlySet<Penguin>, style: number) => Penguin | undefined, private visiting = false) {
+    exchange: (selected: ReadonlySet<Penguin>, style: number) => Penguin | undefined,
+    private openFishing: (page: 'water' | 'catch') => void, private visiting = false) {
     this.research = setupResearch(team, (member, leader) => this.world?.portrait(member.snapshot(), leader) ?? '', exchange)
     this.enableMovement()
     this.interact.onclick = () => {
+      if (this.viewingAquarium) {
+        this.stopAquariumView()
+        return
+      }
       if (this.nearbyLaboratory()) {
         this.research.open()
+        return
+      }
+      const fishingBuilding = this.nearbyFishingBuilding()
+      if (fishingBuilding?.kind === 'fishing' || fishingBuilding?.kind === 'snow-fish-market') {
+        this.close()
+        this.openFishing(fishingBuilding.kind === 'fishing' ? 'water' : 'catch')
+        return
+      }
+      if (fishingBuilding?.kind === 'ice-aquarium') {
+        this.viewingAquarium = fishingBuilding
+        this.hint.textContent = '觀賞魚群中。移動或點「結束觀賞」即可離開。'
         return
       }
       const wheel = this.nearbyWheel()
@@ -323,6 +342,7 @@ export class Territory {
   private research: ReturnType<typeof setupResearch>
 
   open() {
+    this.viewingAquarium = undefined
     this.state.enterAtCenter()
     this.world ??= new TerritoryWorld(this.renderer, this.player, WIDTH, HEIGHT)
     this.world.reenter()
@@ -335,6 +355,7 @@ export class Territory {
 
   inventoryThumbnail(item: ItemId) {
     this.world ??= new TerritoryWorld(this.renderer, this.player, WIDTH, HEIGHT)
+    if (isAccessory(item)) return this.world.portrait(this.player.snapshot(), true, item)
     return this.world.buildingThumbnail(ITEMS[item].building)
   }
 
@@ -349,6 +370,17 @@ export class Territory {
   }
 
   useInventoryItem(item: ItemId) {
+    if (isAccessory(item)) {
+      if (this.visiting || !this.state.itemCount(item)) return false
+      const previous = this.state.accessory
+      this.state.accessory = previous === item ? undefined : item
+      if (this.save()) {
+        this.player.equipAccessory(this.state.accessory)
+        return true
+      }
+      this.state.accessory = previous
+      return false
+    }
     if (this.page.hidden || !this.state.itemCount(item)) return false
     this.placementItem = item
     this.placement = ITEMS[item].building
@@ -358,6 +390,21 @@ export class Territory {
   }
 
   sellInventoryItem(item: ItemId) {
+    if (isAccessory(item)) {
+      const previous = this.state.accessory
+      const count = this.state.itemCount(item)
+      if (!this.state.sellItem(item)) return false
+      if (previous === item && count === 1) this.state.accessory = undefined
+      if (!this.save()) {
+        this.state.accessory = previous
+        this.state.inventory[item] = count
+        this.state.coins -= ITEMS[item].sellPrice
+        return false
+      }
+      this.player.equipAccessory(this.state.accessory)
+      this.updateCoins()
+      return true
+    }
     if (!this.state.sellItem(item)) return false
     this.updateCoins()
     this.save()
@@ -420,7 +467,7 @@ export class Territory {
   private menuOpen() {
     return this.buildMenu.open || this.roster.open || element<HTMLDialogElement>('inventory').open ||
       element<HTMLDialogElement>('instructions').open || element<HTMLDialogElement>('territory-share').open ||
-      this.research.dialog.open
+      this.research.dialog.open || element<HTMLDialogElement>('fishing').open
   }
 
   private get placementKind(): BuildKind | undefined {
@@ -457,6 +504,34 @@ export class Territory {
     })
   }
 
+  private nearbyFishingBuilding() {
+    if (this.editing || this.placement || this.menuOpen() || this.world?.riding) return
+    const {x, y} = this.state.position
+    let nearest: Building | undefined
+    let distance = 1.75
+    for (const house of this.state.houses) {
+      const kind = house.kind
+      if (kind !== 'ice-aquarium' && (this.visiting || (kind !== 'fishing' && kind !== 'snow-fish-market'))) continue
+      const center = buildingCenter(house)
+      const angle = (house.rotation ?? 0) * Math.PI / 4
+      const dx = (x - center.x) * TERRITORY_TILE
+      const dz = (y - center.y) * TERRITORY_TILE
+      const reach = kind === 'ice-aquarium' ? 2.5 : 3.1
+      const gap = kind === 'fishing' ? Math.max(0, Math.hypot(dx, dz) - 2.25)
+        : Math.hypot(dx - Math.sin(angle) * reach, dz - Math.cos(angle) * reach)
+      if (gap > distance) continue
+      nearest = house
+      distance = gap
+    }
+    return nearest
+  }
+
+  private stopAquariumView() {
+    if (!this.viewingAquarium) return
+    this.viewingAquarium = undefined
+    this.hint.textContent = '已結束觀賞。'
+  }
+
   private stopRide() {
     this.world?.leaveWheel()
     this.hint.textContent = '已下車。用方向鍵、WASD 或拖曳散步。'
@@ -480,17 +555,22 @@ export class Territory {
     const y = position.y
     const angle = this.cameraAngle.valueAsNumber * Math.PI / 180
     if (Math.hypot(dx, dy) > .065) {
+      this.stopAquariumView()
       if (this.world?.riding) this.stopRide()
-      const pace = 3.45 * .75 / TERRITORY_TILE
+      const pace = 3.45 * .75 * this.player.speedMultiplier / TERRITORY_TILE
       this.state.walk((dx * Math.cos(angle) + dy * Math.sin(angle)) * dt * pace,
         (dy * Math.cos(angle) - dx * Math.sin(angle)) * dt * pace)
     }
     if (!this.world) return
     const researchNearby = this.nearbyLaboratory()
-    this.interact.hidden = !researchNearby && !this.nearbyWheel()
-    const actionLabel = researchNearby ? '研究' : '互動 · 搭乘摩天輪'
+    const fishingBuilding = this.nearbyFishingBuilding()
+    this.interact.hidden = !this.viewingAquarium && !researchNearby && !fishingBuilding && !this.nearbyWheel()
+    const actionLabel = this.viewingAquarium ? '結束觀賞' : researchNearby ? '研究' :
+      fishingBuilding?.kind === 'ice-aquarium' ? '觀賞魚群' :
+      fishingBuilding?.kind === 'fishing' ? '釣魚' :
+      fishingBuilding?.kind === 'snow-fish-market' ? '回收釣獲' : '互動 · 搭乘摩天輪'
     if (this.interact.textContent !== actionLabel) this.interact.textContent = actionLabel
-    if (this.world.render(this.view, position, position.x - x, position.y - y, dt, this.zoom.scale, angle)) this.stepAudio()
+    if (this.world.render(this.view, position, position.x - x, position.y - y, dt, this.zoom.scale, angle, this.viewingAquarium)) this.stepAudio()
     for (const [house, spot] of this.spots) {
       const point = this.world.project(house)
       spot.hidden = !point.visible
@@ -614,6 +694,7 @@ export class Territory {
   }
 
   private render() {
+    this.stopAquariumView()
     const placing = this.placement !== undefined
     this.residentsButton.disabled = placing || this.editing || !this.residentialBuildings().length
     const kind = this.placementKind

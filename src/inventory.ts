@@ -1,10 +1,10 @@
-import { ITEMS, type ItemId } from './items'
+import { ITEMS, isAccessory, type ItemId } from './items'
 
-const categories = ['裝備', '建築', '道具'] as const
+const categories = ['裝備', '建築', '道具', '企鵝裝飾'] as const
 
 export function setupInventory(pauseInput: () => void,
   count: (id: ItemId) => number, canUse: () => boolean, use: (id: ItemId) => boolean,
-  sell: (id: ItemId) => boolean, thumbnail: (id: ItemId) => string) {
+  sell: (id: ItemId) => boolean, thumbnail: (id: ItemId) => string, equipped: () => ItemId | undefined) {
   const dialog = document.querySelector<HTMLDialogElement>('#inventory')!
   const tabs = dialog.querySelector('#inventory-categories')!
   const grid = dialog.querySelector('#inventory-items')!
@@ -41,7 +41,8 @@ export function setupInventory(pauseInput: () => void,
       const button = document.createElement('button')
       button.type = 'button'
       const quantity = count(id)
-      button.setAttribute('aria-label', `${item.name}，${quantity} 件`)
+      const worn = equipped() === id
+      button.setAttribute('aria-label', `${item.name}，${quantity} 件${worn ? '，已裝備' : ''}`)
       const image = document.createElement('img')
       image.alt = ''
       image.src = thumbnail(id)
@@ -50,12 +51,20 @@ export function setupInventory(pauseInput: () => void,
       badge.setAttribute('aria-hidden', 'true')
       badge.textContent = String(quantity)
       button.append(image, badge)
+      if (worn) {
+        const mark = document.createElement('span')
+        mark.className = 'inventory-equipped'
+        mark.textContent = '已裝備'
+        button.append(mark)
+      }
       button.onclick = () => {
         details.querySelector('h3')!.textContent = item.name
         details.querySelector('p')!.textContent = item.description
-        action.hidden = !canUse()
+        action.hidden = !isAccessory(id) && !canUse()
+        action.textContent = isAccessory(id) ? (worn ? '卸下' : '裝備') : '使用'
         action.onclick = () => {
           if (!use(id)) return
+          if (isAccessory(id)) { render(); return }
           placing = true
           dialog.close()
         }

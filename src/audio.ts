@@ -136,4 +136,23 @@ export class GameAudio {
       voice.stop(t + .20)
     })
   }
+
+  fishingCatch(tier: number) {
+    const audio = this.context, output = this.output
+    if (!this.active || !audio || !output) return
+    const notes = [523.25, 659.25, 783.99, 1046.50, 1318.51, 1567.98]
+    for (let i = 0; i < 3 + tier; i++) {
+      const at = audio.currentTime + i * .09
+      const voice = audio.createOscillator()
+      const volume = audio.createGain()
+      voice.type = 'sine'
+      voice.frequency.value = notes[i]
+      volume.gain.setValueAtTime(.001, at)
+      volume.gain.exponentialRampToValueAtTime(.11, at + .021)
+      volume.gain.exponentialRampToValueAtTime(.001, at + .27)
+      voice.connect(volume).connect(output)
+      voice.start(at)
+      voice.stop(at + .28)
+    }
+  }
 }

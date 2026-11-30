@@ -231,7 +231,7 @@ export class Colonies {
     const moving = inputStrength > .025
     if (moving) {
       desired.copy(player.position).addScaledVector(input, WALK * dt)
-      player.move(desired, WALK * Math.min(1, inputStrength), dt)
+      player.move(desired, WALK * player.speedMultiplier * Math.min(1, inputStrength), dt)
     }
     player.track()
     this.populate(time)

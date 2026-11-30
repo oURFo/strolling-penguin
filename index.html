@@ -211,6 +211,80 @@
   </section>
   <form method="dialog" class="guide-footer"><button id="finish-guide">開始散步</button></form>
 </dialog>
+<dialog id="fishing" aria-labelledby="fishing-title">
+  <header class="fishing-header">
+    <h2 id="fishing-title">冰洞釣魚</h2>
+    <div class="fishing-wallet">
+      <span id="fishing-gold" role="img" title="企鵝金幣"><span class="penguin-coin" aria-hidden="true"></span><strong aria-hidden="true"></strong></span>
+      <span id="fishing-coins" role="img" title="魚幣"><span class="fishing-coin-icon" aria-hidden="true"></span><strong aria-hidden="true"></strong></span>
+    </div>
+    <button id="fishing-help" type="button" aria-label="釣魚教學" aria-haspopup="dialog" aria-controls="fishing-guide">?</button>
+    <form method="dialog"><button aria-label="關閉釣魚">×</button></form>
+  </header>
+  <nav class="fishing-nav" aria-label="釣魚功能">
+    <button type="button" data-fishing-page="water">冰洞</button>
+    <button type="button" data-fishing-page="catch">釣獲回收</button>
+    <button type="button" data-fishing-page="shop">釣魚商店</button>
+  </nav>
+  <section id="fishing-water">
+    <div class="fishing-scene" aria-hidden="true">
+      <div class="fishing-peaks"></div><div class="fishing-bank"></div>
+      <div class="fishing-penguin"><i></i><b></b></div>
+      <div class="fishing-rod-art"></div>
+      <div class="fishing-line"></div><div class="fishing-float"></div>
+      <div class="fishing-splash"></div><div id="fishing-burst"></div><img id="fishing-jump" alt="" hidden>
+    </div>
+    <aside id="fishing-result" aria-label="釣獲結果" hidden>
+      <div class="fishing-result-art"><img alt=""></div>
+      <div><small>釣獲成功</small><strong></strong><span></span></div>
+    </aside>
+    <div id="fishing-reel" hidden>
+      <div id="fishing-tension" role="meter" aria-label="魚線拉力" aria-valuemin="0" aria-valuemax="100" aria-valuenow="46"><i></i><b></b></div>
+      <label>收線進度 <progress id="fishing-progress" max="100" value="0"></progress></label>
+    </div>
+    <div class="fishing-gear">
+      <div><button id="fishing-rod" type="button" aria-expanded="false" aria-controls="fishing-rod-options"></button>
+        <span id="fishing-rod-label"></span>
+        <div id="fishing-rod-options" class="fishing-options" hidden></div></div>
+      <div><button id="fishing-bait" type="button" aria-expanded="false" aria-controls="fishing-bait-options"></button>
+        <span id="fishing-bait-label"></span>
+        <div id="fishing-bait-options" class="fishing-options" hidden></div></div>
+    </div>
+    <div class="fishing-actions">
+      <button id="fishing-supply" type="button" hidden>領取普通魚餌 ×3</button>
+      <button id="fishing-action" type="button">拋竿</button>
+    </div>
+  </section>
+  <section id="fishing-catch" aria-label="釣獲回收" hidden></section>
+  <section id="fishing-shop" aria-label="釣魚商店" hidden>
+    <div class="fishing-nav" aria-label="商店分類">
+      <button type="button" data-fishing-shop="0">魚竿</button><button type="button" data-fishing-shop="1">魚餌</button>
+      <button type="button" data-fishing-shop="2">領地建築</button><button type="button" data-fishing-shop="3">企鵝裝飾</button>
+    </div>
+    <div id="fishing-products"></div>
+  </section>
+  <p id="fishing-status" role="status"></p>
+</dialog>
+<dialog id="fishing-guide" aria-labelledby="fishing-guide-title">
+  <h2 id="fishing-guide-title">釣魚新手教學</h2>
+  <article class="guide-card">
+    <div class="guide-art" aria-hidden="true">🎣</div>
+    <div><h3>選裝備、拋竿</h3><p>點圓形魚竿或魚餌圖示切換裝備。按右下角「拋竿」會消耗 1 個魚餌。浮標入水後，等約 2～10 秒。</p></div>
+  </article>
+  <article class="guide-card">
+    <div class="guide-art" aria-hidden="true">◉</div>
+    <div><h3>咬鉤後按「拉桿」</h3><p>看到咬鉤提示後，按同一顆按鈕開始收線。按住「收線」會提高拉力，放開則降低，也可用空白鍵。</p></div>
+  </article>
+  <article class="guide-card">
+    <div class="guide-art" aria-hidden="true">▰</div>
+    <div><h3>讓拉力停在綠區</h3><p>在綠區內才會累積收線進度。拉力太高會斷線，太低會脫鉤。魚越稀有，綠區越窄、拉力變化越快。</p></div>
+  </article>
+  <article class="guide-card">
+    <div class="guide-art" aria-hidden="true"><span class="fishing-coin-icon"></span></div>
+    <div><h3>釣獲與商店</h3><p>到「釣獲回收」把魚換成魚幣，可買領地建築或企鵝裝飾。魚竿和魚餌用企鵝金幣購買。</p></div>
+  </article>
+  <form method="dialog" class="guide-footer"><button autofocus>開始釣魚</button></form>
+</dialog>
 <script type="module" src="/src/main.ts"></script>
 <dialog id="inventory" aria-labelledby="inventory-title">
   <header><h2 id="inventory-title">背包</h2><form method="dialog"><button aria-label="關閉背包">×</button></form></header>
