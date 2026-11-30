@@ -277,7 +277,7 @@ export class Colonies {
     this.sendSchoolHelper(dt, time)
     for (const squad of [...this.squads]) this.updateSquad(squad, dt, time)
     this.keepLargeAnimalsClear()
-    this.rollIncidents(dt, time)
+    if (moving) this.rollIncidents(dt, time)
   }
 
   private sendSchoolHelper(dt: number, time: number) {
