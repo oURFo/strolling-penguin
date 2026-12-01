@@ -7,6 +7,12 @@ import { Residents } from './residents'
 import { BUILDINGS, buildingCenter, buildingFootprint, buildingInfo, buildingKind, TERRITORY_TILE, WHEEL_SEATS, wheelCabinPosition, type BuildKind, type Building } from './buildings'
 import { animateDecoration, decorationModel, lightPathLamp, type StatueSpotlights } from './decorations'
 
+const fishingThumbnailViews = {
+  'aurora-fish-lamp': {view: new T.Vector3(2.5, 1.6, 8), background: 0xc9dfed},
+  'ice-aquarium': {view: new T.Vector3(3.2, 2.3, 8), background: 0xd9eaf3},
+  'snow-fish-market': {view: new T.Vector3(3.4, 3.5, 8), background: 0xe6eef6},
+} satisfies Partial<Record<BuildKind, {view: T.Vector3, background: number}>>
+
 export { TERRITORY_TILE } from './buildings'
 const WALK = 3.45 * .75
 const ice = new T.MeshStandardMaterial({vertexColors: true, color: 0xe2faff, roughness: .44})
@@ -471,13 +477,20 @@ export class TerritoryWorld {
     if (cached) return cached
     const scene = this.thumbnailScene()
     const model = this.makeModel(kind)
-    animateDecoration(model, .7, false)
+    const framing = fishingThumbnailViews[kind as keyof typeof fishingThumbnailViews]
+    const background = scene.background
+    animateDecoration(model, framing ? .38 : .7, false)
+    if (framing) scene.background = new T.Color(framing.background)
+    if (kind === 'aurora-fish-lamp') lightPathLamp(model, 1)
     scene.add(model)
     try {
-      const url = this.renderThumbnail(scene, model, new T.Vector3(5, 3.8, 7.5), 208, .50)
+      const url = framing
+        ? this.renderThumbnail(scene, model, framing.view, 288, .56, true)
+        : this.renderThumbnail(scene, model, new T.Vector3(5, 3.8, 7.5), 208, .50)
       this.buildingThumbnails.set(kind, url)
       return url
     } finally {
+      scene.background = background
       scene.remove(model)
     }
   }
@@ -494,13 +507,30 @@ export class TerritoryWorld {
     return this.portraitScene
   }
 
-  private renderThumbnail(scene: T.Scene, model: T.Object3D, view: T.Vector3, size: number, padding: number) {
+  private renderThumbnail(scene: T.Scene, model: T.Object3D, view: T.Vector3, size: number, padding: number, fitView = false) {
     const box = new T.Box3().setFromObject(model)
     const center = box.getCenter(new T.Vector3())
     const span = box.getSize(new T.Vector3()).length() * padding
     const camera = new T.OrthographicCamera(-span, span, span, -span, .1, 30)
     camera.position.copy(center).add(view)
     camera.lookAt(center)
+    if (fitView) {
+      camera.updateMatrixWorld()
+      const bounds = new T.Box2()
+      const corner = new T.Vector3()
+      for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) {
+        corner.set(x, y, z).applyMatrix4(camera.matrixWorldInverse)
+        bounds.expandByPoint(new T.Vector2(corner.x, corner.y))
+      }
+      const middle = bounds.getCenter(new T.Vector2())
+      const size = bounds.getSize(new T.Vector2())
+      const half = Math.max(size.x, size.y) * padding
+      camera.left = middle.x - half
+      camera.right = middle.x + half
+      camera.top = middle.y + half
+      camera.bottom = middle.y - half
+      camera.updateProjectionMatrix()
+    }
     const target = this.portraitTarget ??= new T.WebGLRenderTarget(size, size)
     if (target.width !== size) target.setSize(size, size)
     target.texture.colorSpace = T.SRGBColorSpace

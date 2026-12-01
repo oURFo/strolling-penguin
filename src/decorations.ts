@@ -442,32 +442,66 @@ function fishModel(material: T.Material, size: number) {
   return model
 }
 
+const auroraFin = new T.MeshStandardMaterial({color: 0xa98deb, roughness: .37, metalness: .18})
+const aquariumSand = new T.MeshStandardMaterial({color: 0xd3e3cf, roughness: .92})
+const marketTeal = new T.MeshStandardMaterial({color: 0x307d82, roughness: .72})
+const marketCoral = new T.MeshStandardMaterial({color: 0xc46b60, roughness: .73})
+const lampArch = new T.TorusGeometry(1, .055, 8, 32, Math.PI)
+const fishFin = new T.ConeGeometry(1, 1, 3)
+
 function auroraFishLamp(group: T.Group) {
-  part(group, tankCylinder, ice, 0, .16, 0, .61, .32, .52)
-  part(group, tankCylinder, machine, -.36, 1.03, 0, .068, 1.72, .068)
-  part(group, cube, machine, -.085, 1.91, 0, .68, .115, .11)
-  part(group, cube, machine, .24, 1.72, 0, .042, .39, .042)
-  const fish = fishModel(lightIce, .94)
-  fish.position.set(.21, 1.38, 0)
+  part(group, tankCylinder, deep, 0, .13, 0, .64, .26, .57)
+  part(group, tankCylinder, ice, 0, .27, 0, .59, .10, .53)
+  part(group, tankCylinder, pale, 0, .33, 0, .55, .08, .48)
+  const frame = part(group, lampArch, lampMetal, 0, .34, 0, .58, 1.76, 1)
+  frame.rotation.z = -.045
+  part(group, lampArch, festiveGold, 0, .38, .056, .51, 1.61, .54)
+  for (const side of [-1, 1]) {
+    part(group, pebble, lightIce, side * .39, .43, .23, .11, .24, .13).rotation.z = side * -.24
+    part(group, round, festiveGold, side * .52, .49, 0, .065, .065, .065)
+  }
+  part(group, cube, festiveGold, 0, 1.86, 0, .032, .28, .032)
+  const fish = fishModel(lightIce, .98)
+  fish.position.set(.04, 1.52, 0)
+  fish.rotation.z = .095
+  part(fish, fishFin, auroraFin, -.12, .215, 0, .19, .26, .08).rotation.z = .32
+  part(fish, round, auroraFin, .015, -.085, .119, .16, .058, .042).rotation.z = -.36
+  for (const z of [-.123, .123]) {
+    for (let i = 0; i < 3; i++) part(fish, round, pale, .11 - i * .15, .025, z, .034, .025, .018)
+  }
   group.add(fish)
-  group.userData.lamp = {glass: fish.children[0], height: 1.38, range: 8, intensity: 21,
+  group.userData.lamp = {glass: fish.children[0], height: 1.52, range: 8, intensity: 21,
     color: 0x56e8d1, glow: auroraGlow, off: lightIce}
 }
 
 function iceAquarium(group: T.Group) {
-  part(group, cube, machine, 0, .22, 0, 4.66, .44, 3.30)
-  part(group, cube, lightIce, 0, .48, 0, 4.55, .14, 3.18)
-  part(group, cube, aquariumGlass, 0, 1.37, 0, 4.4, 1.64, 3.04).renderOrder = 2
-  part(group, cube, ice, 0, 2.24, 0, 4.65, .14, 3.25)
+  part(group, cube, deep, 0, .17, 0, 4.66, .34, 3.30)
+  part(group, cube, ice, 0, .34, 0, 4.63, .11, 3.27)
+  part(group, cube, aquariumSand, 0, .48, 0, 4.36, .15, 3.01)
+  part(group, cube, aquariumGlass, 0, 1.39, 0, 4.42, 1.71, 3.06).renderOrder = 2
+  for (const y of [.53, 2.25]) {
+    for (const z of [-1.53, 1.53]) part(group, cube, lightIce, 0, y, z, 4.56, .12, .13)
+    for (const x of [-2.2, 2.2]) part(group, cube, lightIce, x, y, 0, .13, .12, 3.16)
+  }
   for (const x of [-2.18, 2.18]) for (const z of [-1.50, 1.50]) {
-    part(group, cube, lightIce, x, 1.37, z, .11, 1.78, .11)
+    part(group, cube, ice, x, 1.39, z, .14, 1.78, .14)
+    for (const y of [.62, 2.18]) part(group, pebble, pale, x, y, z, .15, .17, .15)
   }
-  for (const x of [-1.5, -.8, 1.4]) {
-    part(group, pebble, lightIce, x, .68, -.77, .32, .25, .27)
-    part(group, round, evergreen, x + .28, .84, -.83, .078, .33, .082).rotation.z = .33
+  for (const [x, z, scale] of [[-1.52, -.72, 1], [.1, -.98, .76], [1.42, .51, .86]]) {
+    part(group, pebble, ice, x, .68, z, .42 * scale, .31, .37 * scale)
+    for (let leaf = -1; leaf <= 1; leaf++) {
+      part(group, round, leaf === 0 ? evergreen : green, x + leaf * .12, .76 + scale * .22, z,
+        .066, (.41 - Math.abs(leaf) * .12) * scale, .072).rotation.z = -leaf * .46
+    }
+    part(group, pebble, pink, x + .29, .65, z + .27, .16, .18, .18)
   }
+  const bubbles = new T.InstancedMesh(round, aquariumGlass, 8)
+  bubbles.renderOrder = 3
+  group.add(bubbles)
+  group.userData.aquariumBubbles = bubbles
   group.userData.aquariumFish = aquariumFishColors.map((material, i) => {
-    const fish = fishModel(material, .74 + i % 2 * .16)
+    const fish = fishModel(material, .88 + i % 2 * .13)
+    part(fish, fishFin, material, -.12, .19, 0, .17, .22, .08).rotation.z = .36
     group.add(fish)
     return fish
   })
@@ -475,25 +509,45 @@ function iceAquarium(group: T.Group) {
 }
 
 function snowFishMarket(group: T.Group) {
-  part(group, cube, ice, 0, .21, 0, 7.2, .42, 4.44)
-  part(group, cube, pale, 0, .42, 0, 7.0, .14, 4.31)
+  part(group, cube, ice, 0, .18, 0, 7.2, .36, 4.44)
+  part(group, cube, pale, 0, .39, 0, 7.0, .14, 4.31)
   const vendor = new T.Group()
   vendor.scale.set(.87, .91, .69)
   stallModel(vendor, 'ice-stall')
   group.add(vendor)
   group.userData.vendor = vendor.userData.vendor
   for (const side of [-1, 1]) {
-    part(group, cube, wood, side * 2.07, .73, .38, 1.9, .51, 1.55)
-    part(group, cube, pale, side * 2.07, 1.035, .38, 1.78, .11, 1.43)
+    const x = side * 2.10
+    part(group, cube, marketTeal, x, .75, .56, 1.95, .55, 1.65)
+    part(group, cube, wood, x, .76, 1.40, 1.61, .35, .055)
+    for (const offset of [-.58, .58]) {
+      part(group, cube, wood, x + offset, 1.72, -.22, .095, 2.55, .095)
+      part(group, round, lampGlow, x + offset, 2.31, .93, .066, .080, .068)
+    }
+    for (let stripe = -2; stripe <= 2; stripe++) {
+      part(group, cube, stripe % 2 ? pale : side < 0 ? marketTeal : marketCoral,
+        x + stripe * .39, 2.59, .44, .39, .11, 1.58).rotation.x = .23
+      part(group, round, pale, x + stripe * .36, 2.77, .09, .32, .095, .48)
+    }
+    part(group, cube, deep, x, 1.04, .56, 1.80, .14, 1.44)
+    part(group, cube, lightIce, x, 1.11, .56, 1.65, .06, 1.28)
     for (let i = 0; i < 3; i++) {
-      const fish = fishModel(aquariumFishColors[i], .52)
-      fish.position.set(side * 2.07, 1.16, -.04 + i * .39)
-      fish.rotation.x = Math.PI / 2
+      for (const offset of [-.54, .52]) {
+        part(group, pebble, pale, x + offset, 1.17, .13 + i * .4, .15, .075, .12)
+      }
+      const fish = fishModel(aquariumFishColors[i], .73)
+      fish.position.set(x + (i % 2 ? .13 : -.12), 1.19, .16 + i * .39)
+      fish.rotation.set(Math.PI / 2, (i - 1) * .18, 0)
       group.add(fish)
     }
+    const medallion = fishModel(festiveGold, .45)
+    medallion.position.set(x, .77, 1.46)
+    group.add(medallion)
   }
-  const sign = fishModel(festiveGold, 1.4)
-  sign.position.set(0, 3.49, .55)
+  part(group, round, deep, 0, 3.51, .55, .94, .43, .13)
+  part(group, round, lightIce, 0, 3.51, .66, .83, .35, .08)
+  const sign = fishModel(festiveGold, 1.29)
+  sign.position.set(0, 3.51, .77)
   group.add(sign)
 }
 
@@ -641,6 +695,18 @@ export function decorationModel(kind: BuildKind) {
 export function animateDecoration(group: T.Group, time: number, particles = true, night = 0) {
   const windows = group.userData.apartmentWindows as T.Mesh[] | undefined
   windows?.forEach((window, i) => { window.material = night > .25 && i % 4 !== 2 ? apartmentWindowLit : apartmentWindow })
+  const bubbles = group.userData.aquariumBubbles as T.InstancedMesh | undefined
+  if (bubbles) {
+    for (let i = 0; i < bubbles.count; i++) {
+      const rise = (time * (.28 + i % 3 * .05) + i * .231) % 1
+      snowflakeTransform.position.set(i % 2 ? -1.68 : 1.57, .68 + rise * 1.47, Math.sin(time + i) * .09 + .28)
+      snowflakeTransform.rotation.set(0, 0, 0)
+      snowflakeTransform.scale.setScalar(.035 + i % 3 * .013)
+      snowflakeTransform.updateMatrix()
+      bubbles.setMatrixAt(i, snowflakeTransform.matrix)
+    }
+    bubbles.instanceMatrix.needsUpdate = true
+  }
   const swimmers = group.userData.aquariumFish as T.Group[] | undefined
   swimmers?.forEach((fish, i) => {
     const phase = time * (.68 + i * .07) + i * Math.PI / 2

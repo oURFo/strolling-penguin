@@ -137,7 +137,7 @@ export class Penguin {
   }
 
   constructor(scene: T.Scene, x: number, z: number, status: Status, player = false,
-    protected seed = Math.floor(Math.random() * 0x100000000), readonly species: 'penguin' | 'seal' | 'mammoth' | 'saber-tooth' = 'penguin') {
+    protected seed = Math.floor(Math.random() * 0x100000000), readonly species: 'penguin' | 'seal' | 'mammoth' | 'saber-tooth' | 'gray-rabbit' | 'snow-rabbit' = 'penguin') {
     const appearance = random(seed)
     const chick = !player && species === 'penguin' && appearance() < .43
     this.status = status

@@ -11,6 +11,8 @@ const base = [
 ] as const
 const entries: {id: string, name: string, species: NonNullable<PenguinSave['species']>, style?: number}[] = [
   ...base, ...PENGUIN_STYLES.map(({name}, i) => ({name, id: `style-${i + 1}`, species: 'penguin' as const, style: i + 1})),
+  {id: 'gray-rabbit', name: '灰色長耳兔', species: 'gray-rabbit'},
+  {id: 'snow-rabbit', name: '白色雪兔', species: 'snow-rabbit'},
 ]
 const pageSize = 8
 const adultSeed = 1000

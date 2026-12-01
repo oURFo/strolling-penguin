@@ -12,6 +12,7 @@ const SOLO_WALK = .66 * WALK_SCALE
 const NPC_WALK = 1.65 * WALK_SCALE
 const PLAYER_FOLLOW = 4.65 * WALK_SCALE
 const NPC_FOLLOW = 2.75 * WALK_SCALE
+const RABBIT_SPAWN = .007
 const SOLO_SPAWN = 1 / 5
 const SEAL_SPAWN = 1 / 100
 const MAMMOTH_SPAWN = 1 / 1000
@@ -254,7 +255,10 @@ export class Colonies {
           this.party.members.push(solo)
           this.notify(solo.species === 'mammoth' ? '長毛象加入了散步隊伍。'
             : solo.species === 'saber-tooth' ? '劍齒虎加入了散步隊伍。'
-            : solo.species === 'seal' ? '海豹加入了散步隊伍。' : '又一位夥伴加入了散步隊伍。', true)
+            : solo.species === 'seal' ? '海豹加入了散步隊伍。'
+            : solo.species === 'gray-rabbit' ? '灰色長耳兔加入了散步隊伍。'
+            : solo.species === 'snow-rabbit' ? '白色雪兔加入了散步隊伍。'
+            : '又一位夥伴加入了散步隊伍。', true)
         }
       } else {
         solo.recruit = 0
@@ -316,6 +320,11 @@ export class Colonies {
         }
         if (Math.random() < SEAL_SPAWN) {
           this.solo(px + Math.random() * 12 - 6, pz + Math.random() * 12 - 6, time, 'seal')
+        }
+        if (Math.random() < RABBIT_SPAWN) {
+          const rx = px + Math.random() * 12 - 6
+          const rz = pz + Math.random() * 12 - 6
+          if (!this.snow.isWater(rx, rz)) this.solo(rx, rz, time, Math.random() < .5 ? 'gray-rabbit' : 'snow-rabbit')
         }
         if (x === 0 && z === 0) continue
         if (Math.random() < SOLO_SPAWN) this.solo(px + Math.random() * 8 - 4, pz + Math.random() * 8 - 4, time)
