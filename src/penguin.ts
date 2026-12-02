@@ -1,7 +1,8 @@
+import type { ChristmasSpecies } from './christmas-animals'
 import * as T from 'three'
 import { type Snowfield, type SnowParticles, type Footprints, random, SEA_LEVEL, softDot } from './snow'
 import { dressPenguin, stylePose, PENGUIN_STYLES } from './penguin-styles'
-import { playerAccessory } from './player-accessory'
+import { animateHolidayAccessory, playerAccessory } from './player-accessory'
 import type { AccessoryId } from './items'
 
 export type Status = 'solo' | 'leader' | 'follow' | 'trip' | 'dream' | 'stray'
@@ -137,7 +138,7 @@ export class Penguin {
   }
 
   constructor(scene: T.Scene, x: number, z: number, status: Status, player = false,
-    protected seed = Math.floor(Math.random() * 0x100000000), readonly species: 'penguin' | 'seal' | 'mammoth' | 'saber-tooth' | 'gray-rabbit' | 'snow-rabbit' = 'penguin') {
+    protected seed = Math.floor(Math.random() * 0x100000000), readonly species: 'penguin' | 'seal' | 'mammoth' | 'saber-tooth' | 'gray-rabbit' | 'snow-rabbit' | ChristmasSpecies = 'penguin') {
     const appearance = random(seed)
     const chick = !player && species === 'penguin' && appearance() < .43
     this.status = status
@@ -324,6 +325,7 @@ export class Penguin {
       flame.visible = jetActive
       flame.scale.y = (moving ? 1.23 : .78) + Math.sin(time * 39 + index * 2) * .19
     })
+    if (this.gear) animateHolidayAccessory(this.gear, time)
     if (this.gear?.tail) this.gear.tail.rotation.y = Math.sin(time * (moving ? 5 : 2.3)) * .23
     const groundNormal = overWater ? up : snow.slope(x, z, slope)
     this.root.quaternion.setFromUnitVectors(up, groundNormal)

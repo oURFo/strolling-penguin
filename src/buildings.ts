@@ -9,9 +9,13 @@ export const CHRISTMAS_STARS = {
 export const isChristmasStar = (kind: string): kind is keyof typeof CHRISTMAS_STARS =>
   Object.hasOwn(CHRISTMAS_STARS, kind)
 export const isInventoryBuilding = (kind: BuildKind) => kind === 'christmas-wheel' || kind === 'otter-statue' ||
+  kind === 'gingerbread-house' || kind === 'candy-cane' || kind === 'poinsettia' ||
   kind === 'aurora-fish-lamp' || kind === 'ice-aquarium' || kind === 'snow-fish-market' || isChristmasStar(kind)
 
 export const BUILDINGS = {
+  'gingerbread-house': {name: '糖果屋', category: '裝飾', size: 0, radius: 1.1, capacity: 0, cost: 0},
+  'candy-cane': {name: '拐杖糖', category: '裝飾', size: 0, radius: .23, capacity: 0, cost: 0},
+  poinsettia: {name: '耶誕紅', category: '裝飾', size: 0, radius: .20, capacity: 0, cost: 0},
   'aurora-fish-lamp': {name: '極光魚燈', category: '裝飾', size: 1, radius: .5, capacity: 0, cost: 0},
   'ice-aquarium': {name: '冰晶水族箱', category: '裝飾', size: 2, radius: 1, capacity: 0, cost: 0},
   'snow-fish-market': {name: '雪地魚市場', category: '功能', size: 3, depth: 2, radius: 1.6, capacity: 0, cost: 0},
@@ -83,6 +87,7 @@ export const TERRITORY_TILE = 3.1
 type CollisionPart = readonly [halfWidth: number, halfDepth: number, forward?: number, box?: true]
 const collisionParts: Record<BuildKind, readonly CollisionPart[]> = {
   'aurora-fish-lamp': [[.69, .55]], 'ice-aquarium': [[2.33, 1.65, 0, true]],
+  'gingerbread-house': [[2.15, 1.8, 0, true]], 'candy-cane': [[.24, .21]], poinsettia: [[.29, .29]],
   'snow-fish-market': [[3.6, 2.22, 0, true]],
   'christmas-star-red': [],
   'christmas-star-green': [],

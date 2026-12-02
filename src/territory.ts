@@ -1,3 +1,4 @@
+import { CHRISTMAS_ANIMALS } from './christmas-animals'
 import type { Penguin, PenguinSave } from './penguin'
 import type { WebGLRenderer } from 'three'
 import { TerritoryWorld, TERRITORY_TILE } from './territory-world'
@@ -13,7 +14,7 @@ const WIDTH = TERRITORY_WIDTH
 const HEIGHT = TERRITORY_HEIGHT
 const STALL_HOUR = 60 * 60 * 1000
 export type TerritorySave = {coins: number, houses: Building[], position?: Cell, pondGrid?: true, inventory?: Partial<Record<ItemId, number>>, accessory?: AccessoryId}
-const speciesNames = {penguin: '企鵝', seal: '海豹', mammoth: '長毛象', 'saber-tooth': '劍齒虎', 'gray-rabbit': '灰色長耳兔', 'snow-rabbit': '白色雪兔'}
+const speciesNames = {...CHRISTMAS_ANIMALS, penguin: '企鵝', seal: '海豹', mammoth: '長毛象', 'saber-tooth': '劍齒虎', 'gray-rabbit': '灰色長耳兔', 'snow-rabbit': '白色雪兔'}
 const clampWalk = (value: number, maximum: number) => Math.max(.39, Math.min(maximum - .39, value))
 const turn = (rotation = 0, kind?: BuildKind) => (rotation + (rotatesOnGrid(kind) ? 2 : 1)) % 8
 const earnsHourlyCoins = (kind?: BuildKind) => isStall(kind) || kind === 'laboratory'

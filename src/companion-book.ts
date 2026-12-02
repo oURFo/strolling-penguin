@@ -1,3 +1,4 @@
+import { CHRISTMAS_ANIMALS, type ChristmasSpecies } from './christmas-animals'
 import type {PenguinSave} from './penguin'
 import {PENGUIN_STYLES} from './penguin-styles'
 import {random} from './snow'
@@ -13,6 +14,7 @@ const entries: {id: string, name: string, species: NonNullable<PenguinSave['spec
   ...base, ...PENGUIN_STYLES.map(({name}, i) => ({name, id: `style-${i + 1}`, species: 'penguin' as const, style: i + 1})),
   {id: 'gray-rabbit', name: '灰色長耳兔', species: 'gray-rabbit'},
   {id: 'snow-rabbit', name: '白色雪兔', species: 'snow-rabbit'},
+  ...(Object.keys(CHRISTMAS_ANIMALS) as ChristmasSpecies[]).map(species => ({id: species, name: CHRISTMAS_ANIMALS[species], species})),
 ]
 const pageSize = 8
 const adultSeed = 1000

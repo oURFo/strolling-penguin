@@ -1,3 +1,4 @@
+import { ChristmasMap, renderChristmasVillageBackdrop } from './christmas-map'
 import * as T from 'three'
 import { Footprints, random, Snowfield, SnowParticles, winterSprite, type Print } from './snow'
 import { Colonies, HONK, type ColonySave } from './squads'
@@ -7,7 +8,7 @@ import { Territory, TerritoryState, type TerritorySave } from './territory'
 import { bindCameraZoom } from './camera-zoom'
 import { setupMail } from './mail'
 import { setupSaveSettings } from './save-settings'
-import { recordEventLogin, setupEvents, type CheckIns } from './events'
+import { CHRISTMAS_SNOW_END, POINSETTIA_CURRENCY, recordEventLogin, setupEvents, type CheckIns, type EventWallet } from './events'
 import { setupChat } from './chat'
 import { setupInventory } from './inventory'
 import { companionEntry, setupCompanionBook } from './companion-book'
@@ -31,9 +32,21 @@ const marks = get('markers')
 const count = get('count')
 const companionTotalNode = get('companion-total')
 const strollKey = 'strolling-penguin-stroll'
+type SnowArea = 'snow' | 'christmas'
+type SnowProgress = {
+  position: [number, number]
+  offset: [number, number]
+  footprints: Print[]
+  collectedCoins?: string[]
+  openedChests?: string[]
+}
+const snowArea: SnowArea = new URLSearchParams(location.search).get('map') === 'christmas' && Date.now() < CHRISTMAS_SNOW_END ? 'christmas' : 'snow'
+const inChristmas = snowArea === 'christmas'
 type StrollSave = {
   version: 1
   time: number
+  snowArea?: SnowArea
+  snowProgress?: Partial<Record<SnowArea, SnowProgress>>
   offset: [number, number]
   colonies: ColonySave
   footprints: Print[]
@@ -42,6 +55,7 @@ type StrollSave = {
   openedChests?: string[]
   claimedMail?: string[]
   eventCheckIns?: CheckIns
+  eventWallet?: EventWallet
   fishing?: FishingSave
   companionBook?: string[]
 }
@@ -87,7 +101,14 @@ async function boot() {
   const sun = new T.DirectionalLight(0xffe4ce, 1.42)
   sun.position.set(-7, 9, 4)
   scene.add(sun)
-  const snow = new Snowfield(scene)
+  const snow = new Snowfield(scene, inChristmas)
+  const christmas = inChristmas ? new ChristmasMap(scene, snow) : undefined
+  const blockedByChristmasProp = christmas?.blocks.bind(christmas)
+  if (christmas) {
+    game.querySelector('h1')!.textContent = '聖誕雪地'
+    game.classList.add('in-christmas-snow')
+    game.setAttribute('aria-label', '聖誕雪地')
+  }
   const prints = new Footprints(scene, snow)
   const particles = new SnowParticles(scene)
   const farIce = new T.Group()
@@ -116,34 +137,58 @@ async function boot() {
     if (chime) audio.play('join')
   }
   let saved = readStroll()
+  const snowProgress = {...saved?.snowProgress}
+  const switchingSnow = !!saved && (saved.snowArea ?? 'snow') !== snowArea
+  const arrival = switchingSnow ? snowProgress[snowArea] : undefined
   let colonies: Colonies
   if (saved) {
     const existing = new Set(scene.children)
     try {
-      colonies = new Colonies(scene, snow, particles, notify, saved.colonies)
-      snow.offset.fromArray(saved.offset)
+      const previous = saved.colonies
+      const position = arrival?.position ?? [0, 0]
+      const travellingParty = previous.squads[0]
+      const travellingMembers = [travellingParty, ...previous.squads.slice(1).filter(squad => squad.recallable)]
+        .flatMap(squad => squad.members)
+      const arrivalColony = switchingSnow ? {
+        penguins: travellingMembers.map((id, index) => ({
+          ...previous.penguins[id], position, target: position, route: [position],
+          status: index === 0 ? 'leader' as const : 'follow' as const,
+          recruit: 0, joy: 0, slide: 0,
+        })),
+        squads: [{members: travellingMembers.map((_, i) => i), roll: travellingParty.roll}],
+        solos: [], populated: [],
+      } : previous
+      colonies = new Colonies(scene, snow, particles, notify, arrivalColony, !inChristmas)
+      snow.offset.fromArray(switchingSnow ? arrival?.offset ?? [0, 0] : saved.offset)
       time = saved.time
-      prints.restore(saved.footprints, time)
+      prints.restore(switchingSnow ? arrival?.footprints ?? [] : saved.footprints, time)
     } catch {
       for (const object of [...scene.children]) if (!existing.has(object)) scene.remove(object)
       saved = undefined
       snow.offset.set(0, 0)
       time = 0
-      colonies = new Colonies(scene, snow, particles, notify)
+      colonies = new Colonies(scene, snow, particles, notify, undefined, !inChristmas)
     }
   } else {
-    colonies = new Colonies(scene, snow, particles, notify)
+    colonies = new Colonies(scene, snow, particles, notify, undefined, !inChristmas)
   }
   const player = colonies.player
   const territoryState = new TerritoryState(visit ?? saved?.territory)
   player.equipAccessory(visit ? new TerritoryState(saved?.territory).accessory : territoryState.accessory)
   const claimedMail = new Set(Array.isArray(saved?.claimedMail) ? saved.claimedMail : [])
+  const storedPoinsettias = saved?.eventWallet?.[POINSETTIA_CURRENCY]
+  const eventWallet: EventWallet = {
+    [POINSETTIA_CURRENCY]: typeof storedPoinsettias === 'number' && Number.isSafeInteger(storedPoinsettias) && storedPoinsettias >= 0
+      ? storedPoinsettias : 0,
+  }
+  let savedEventWallet = JSON.stringify(saved?.eventWallet ?? {})
   const checkIns: CheckIns = saved?.eventCheckIns ?? {}
   let savedCheckIns = JSON.stringify(checkIns)
   const fishing = fishingState(saved?.fishing)
   let savedFishing = JSON.stringify(saved?.fishing)
   const discovered = new Set<string>(Array.isArray(saved?.companionBook) ? saved.companionBook : [])
-  const snowCoins = new SnowCoins(scene, snow, saved?.collectedCoins, saved?.openedChests)
+  const snowCoins = new SnowCoins(scene, snow, switchingSnow ? arrival?.collectedCoins : saved?.collectedCoins,
+    switchingSnow ? arrival?.openedChests : saved?.openedChests, inChristmas, blockedByChristmasProp)
   const chestReward = get('chest-reward')
   let chestRewardTimer: number | undefined
   let nextSave = time + 3
@@ -167,19 +212,27 @@ async function boot() {
       openedChests: [...snowCoins.openedChests],
       claimedMail: [...claimedMail],
       eventCheckIns: checkIns,
+      eventWallet,
       fishing,
       companionBook: [...collected],
     }
+    state.snowArea = snowArea
+    state.snowProgress = {...snowProgress, [snowArea]: {
+      position: player.position.toArray(), offset: state.offset, footprints: state.footprints,
+      collectedCoins: state.collectedCoins, openedChests: state.openedChests,
+    }}
     try {
       const previous = readStroll()
       if (Array.isArray(previous?.claimedMail) && previous.claimedMail.some(id => !claimedMail.has(id))) return false
       if (JSON.stringify(previous?.eventCheckIns ?? {}) !== savedCheckIns) return false
+      if (JSON.stringify(previous?.eventWallet ?? {}) !== savedEventWallet) return false
       if (JSON.stringify(previous?.fishing) !== savedFishing) return false
       for (const id of previous?.companionBook ?? []) collected.add(id)
       state.companionBook = [...collected]
       localStorage.setItem(strollKey, JSON.stringify(state))
       savedCheckIns = JSON.stringify(checkIns)
       savedFishing = JSON.stringify(fishing)
+      savedEventWallet = JSON.stringify(eventWallet)
       for (const id of collected) discovered.add(id)
       return true
     } catch { return false }
@@ -196,6 +249,27 @@ async function boot() {
   let pointer: number | undefined
   const territoryPage = get('territory')
   const loading = get('territory-loading')
+  const snowLoading = get('snow-travel-loading')
+  const backToSnow = get('return-normal-snow')
+  backToSnow.hidden = !inChristmas
+  function travelTo(area: SnowArea) {
+    if (!snowLoading.hidden) return true
+    if (!saveStroll()) return false
+    pauseGameInput()
+    snowLoading.hidden = false
+    const url = new URL(location.href)
+    url.hash = ''
+    if (area === 'christmas') url.searchParams.set('map', area)
+    else url.searchParams.delete('map')
+    window.setTimeout(() => location.assign(url), 350)
+    return true
+  }
+  backToSnow.onclick = () => {
+    if (!travelTo('snow')) notify('存檔未完成，請重新整理後再試。')
+  }
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) location.reload()
+  })
   const territory = new Territory(territoryState, () => colonies.party.members,
     member => colonies.storeMember(member), member => colonies.releaseMember(member, time), saveStroll,
     renderer, player, activateAudio, () => audio.step(),
@@ -257,7 +331,12 @@ async function boot() {
   const inventoryDialog = setupInventory(pauseGameInput, id => territoryState.itemCount(id),
     () => !territoryPage.hidden, id => territory.useInventoryItem(id), id => territory.sellInventoryItem(id),
     id => territory.inventoryThumbnail(id), () => territoryState.accessory)
-  const {dialog: eventsDialog, refresh: refreshEvents} = setupEvents(pauseGameInput, checkIns, amount => territory.addCoins(amount, false), saveStroll)
+  let christmasBackdrop: string | undefined
+  const {dialog: eventsDialog, refresh: refreshEvents} = setupEvents(
+    pauseGameInput, checkIns, amount => territory.addCoins(amount, false), saveStroll,
+    {wallet: eventWallet, inventory: territoryState.inventory, thumbnail: item => territory.inventoryThumbnail(item)},
+    {here: inChristmas, enter: () => travelTo('christmas'),
+      backdrop: () => christmasBackdrop ??= renderChristmasVillageBackdrop(renderer)})
   let checkInTimer: number
   function refreshDailyCheckIn() {
     if (visit) return
@@ -476,6 +555,7 @@ async function boot() {
     const {x, y: z} = player.position
     if (Math.hypot(x, z) < 10000) return
     snow.shift(x, z)
+    christmas?.shift(x, z)
     prints.shift(x, z)
     particles.shift(x, z)
     for (const p of colonies.penguins) p.shift(x, z)
@@ -487,6 +567,7 @@ async function boot() {
 
   let previous = performance.now()
   snow.update(player.position.x, player.position.y)
+  christmas?.update(player.position.x, player.position.y, time)
   updateCamera(0)
   if (visit) {
     game.hidden = true
@@ -495,7 +576,7 @@ async function boot() {
     territoryPage.hidden = false
     territory.open()
     get('return-snow').focus()
-  } else if (!saved && !invalidVisit) {
+  } else if (!saved && !inChristmas && !invalidVisit) {
     renderer.render(scene, camera)
     showGuide('snow', true)
   }
@@ -513,13 +594,19 @@ async function boot() {
     movement.set(Number(pressed('KeyD', 'ArrowRight')) - Number(pressed('KeyA', 'ArrowLeft')),
       Number(pressed('KeyS', 'ArrowDown')) - Number(pressed('KeyW', 'ArrowUp')))
     movement.addScaledVector(drag, 1 / 42).clampLength(0, 1)
-    colonies.update(dt, time, movement, camera, territoryState.houses.some(house => house.kind === 'school'))
+    colonies.update(dt, time, movement, camera, territoryState.houses.some(house => house.kind === 'school'),
+      blockedByChristmasProp)
     shiftWorld()
     const {x, y: z} = player.position
     const ground = snow.surface(x, z)
     snow.animate(time)
     snow.update(x, z)
-    const {picked, opened} = snowCoins.update(x, z, time)
+    christmas?.update(x, z, time)
+    const {picked, opened, flowers} = snowCoins.update(x, z, time)
+    if (flowers) {
+      eventWallet[POINSETTIA_CURRENCY] = (eventWallet[POINSETTIA_CURRENCY] ?? 0) + flowers
+      notify(`獲得活動貨幣：耶誕紅 × ${flowers}。`, true)
+    }
     if (picked || opened.length) {
       let coins = picked
       for (const reward of opened) {
@@ -538,6 +625,7 @@ async function boot() {
         notify(`拾取了 ${picked} 枚企鵝金幣。`, true)
       }
     }
+    if (flowers && !picked && !opened.length) saveStroll()
     updateCamera(dt)
     for (const p of colonies.penguins) {
       if (!p.animate(dt, time, snow, prints, particles)) continue
@@ -565,7 +653,7 @@ async function boot() {
     if (hintUntil <= time) {
       const status = colonies.waitingSquad
       hint.textContent = status ? '沿著雪地腳印，回去找夥伴。'
-        : colonies.rest.active && colonies.party.members.length > 1 ? '夥伴們在休息。移動就會重新集合。' : '靠近落單的動物，邀牠一起散步。'
+        : colonies.rest.active && colonies.party.members.length > 1 ? '夥伴們在休息。移動就會重新集合。' : inChristmas ? '沿著雪原散步，找找聖誕聚落和新夥伴。' : '靠近落單的動物，邀牠一起散步。'
     }
     const total = colonies.party.members.length
     if (previousCount !== total) {

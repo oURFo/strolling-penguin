@@ -8,7 +8,7 @@
 </head>
 <body>
 <main id="game" aria-label="散步企鵝遊戲雪原">
-  <header class="masthead"><p>STROLLING PENGUIN</p><h1>散步企鵝</h1></header>
+  <header class="masthead"><p>STROLLING PENGUIN</p><h1>散步企鵝</h1><button id="return-normal-snow" type="button" hidden>‹ 返回雪地</button></header>
   <section class="journal" aria-label="隊伍紀錄">
     <div class="badge" aria-hidden="true"><i></i></div>
     <div><span class="caption">散步隊伍</span><div class="tally"><strong id="count">1</strong><span>位夥伴</span></div></div>
@@ -89,6 +89,7 @@
     <button id="confirm-persistent-save" type="button" disabled>確認啟用持久儲存</button>
   </dialog>
 </main>
+<section id="snow-travel-loading" hidden role="status"><span aria-hidden="true">❄</span>正在前往雪地…</section>
 <section id="territory-loading" hidden role="status"><span class="igloo-icon" aria-hidden="true"></span>正在前往企鵝領地…</section>
 <main id="territory" hidden aria-label="企鵝領地">
   <header class="territory-header">

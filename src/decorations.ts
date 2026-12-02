@@ -1,3 +1,4 @@
+import { candyCane, christmasAccents, gingerbreadHouse, poinsettia } from './christmas-props'
 import * as T from 'three'
 import { glowMaterial } from './glow'
 import { CHRISTMAS_STARS, isChristmasStar, isStall, WHEEL_HEIGHT, WHEEL_PERIOD, WHEEL_RADIUS, WHEEL_SEATS, wheelCabinPosition, type BuildKind, type StallKind } from './buildings'
@@ -594,6 +595,13 @@ function penguinApartment(group: T.Group) {
 }
 
 export function decorationModel(kind: BuildKind) {
+  if (kind === 'gingerbread-house') return gingerbreadHouse(christmasAccents[0])
+  if (kind === 'poinsettia') return poinsettia()
+  if (kind === 'candy-cane') {
+    const group = new T.Group()
+    candyCane(group, .32, 0, 1.97)
+    return group
+  }
   const group = new T.Group()
   if (isChristmasStar(kind)) {
     const {size} = CHRISTMAS_STARS[kind]

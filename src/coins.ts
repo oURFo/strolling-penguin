@@ -1,3 +1,4 @@
+import { poinsettia } from './christmas-props'
 import * as T from 'three'
 import { random, type Snowfield } from './snow'
 import { CHRISTMAS_STARS } from './buildings'
@@ -5,6 +6,8 @@ import { glowMaterial } from './glow'
 
 const REGION = 20
 const CHANCE = .15
+const CHEST_CHANCE = .02
+const POINSETTIA_CHANCE = 2 * CHEST_CHANCE
 const coinMesh = new T.CylinderGeometry(.34, .34, .085, 24).rotateX(Math.PI / 2)
 const rimMesh = new T.TorusGeometry(.274, .026, 8, 24)
 const gold = new T.MeshStandardMaterial({color: 0xffc645, emissive: 0x7a3902, emissiveIntensity: .27, roughness: .41})
@@ -58,7 +61,7 @@ export function chestContents(gx: number, gz: number): ChestReward {
 
 function chestPosition(gx: number, gz: number, isWater: (x: number, z: number) => boolean) {
   const rng = random(Math.imul(gx, 0x632be5ab) ^ Math.imul(gz, 0x85157af5) ^ 0x59d399a8)
-  if (rng() >= .02) return
+  if (rng() >= CHEST_CHANCE) return
   for (let i = 0; i < 12; i++) {
     const x = gx * REGION + (rng() - .5) * 19
     const z = gz * REGION + (rng() - .5) * 19
@@ -76,9 +79,20 @@ export function coinPosition(gx: number, gz: number, isWater: (x: number, z: num
   }
 }
 
+function poinsettiaPosition(gx: number, gz: number, blocked: (x: number, z: number) => boolean) {
+  const rng = random(Math.imul(gx, 0x517cc1b7) ^ Math.imul(gz, 0x9e3779b9) ^ 0x25d8f038)
+  if (rng() >= POINSETTIA_CHANCE) return
+  for (let i = 0; i < 12; i++) {
+    const x = gx * REGION + (rng() - .5) * 19
+    const z = gz * REGION + (rng() - .5) * 19
+    if (!blocked(x, z)) return {x, z}
+  }
+}
+
 export class SnowCoins {
   readonly collected: Set<string>
   readonly openedChests: Set<string>
+  private flowers = new Map<string, {x: number, z: number, model: T.Group}>()
   private coins = new Map<string, {x: number, z: number, model: T.Group}>()
   private chests = new Map<string, ReturnType<typeof chestModel> & {
     x: number, z: number, gx: number, gz: number,
@@ -88,7 +102,8 @@ export class SnowCoins {
   private cellX?: number
   private cellZ?: number
 
-  constructor(private scene: T.Scene, private snow: Snowfield, saved?: string[], openedChests?: string[]) {
+  constructor(private scene: T.Scene, private snow: Snowfield, saved?: string[], openedChests?: string[],
+    private christmas = false, private blocked?: (x: number, z: number, radius: number) => boolean) {
     this.collected = new Set(saved)
     this.openedChests = new Set(openedChests)
   }
@@ -115,6 +130,15 @@ export class SnowCoins {
             this.chests.set(key, {...position, gx, gz, ...chest})
           }
         }
+        const flowerKey = 'poinsettia:' + key
+        if (this.christmas && !this.collected.has(flowerKey)) {
+          const position = poinsettiaPosition(gx, gz, (px, pz) => this.blocked?.(px - offset.x, pz - offset.y, .55) ?? false)
+          if (position) {
+            const model = poinsettia()
+            this.scene.add(model)
+            this.flowers.set(key, {...position, model})
+          }
+        }
         if (this.collected.has(key)) continue
         const position = coinPosition(gx, gz, isWater)
         if (!position) continue
@@ -132,6 +156,8 @@ export class SnowCoins {
         const coin = this.coins.get(key)
         if (coin) this.scene.remove(coin.model)
         this.coins.delete(key)
+        this.flowers.get(key)?.model.removeFromParent()
+        this.flowers.delete(key)
         const chest = this.chests.get(key)
         if (chest) this.scene.remove(chest.model)
         this.chests.delete(key)
@@ -179,6 +205,19 @@ export class SnowCoins {
         this.chests.delete(key)
       }
     }
-    return {picked, opened}
+    let flowers = 0
+    for (const [key, flower] of this.flowers) {
+      const px = flower.x - offset.x, pz = flower.z - offset.y
+      if ((px - x) ** 2 + (pz - z) ** 2 < 1.15 ** 2) {
+        this.collected.add('poinsettia:' + key)
+        flower.model.removeFromParent()
+        this.flowers.delete(key)
+        flowers++
+      } else {
+        flower.model.position.set(px, this.snow.surface(px, pz) + .09 + Math.sin(time * 2 + px) * .07, pz)
+        flower.model.rotation.y = time * .62
+      }
+    }
+    return {picked, opened, flowers}
   }
 }

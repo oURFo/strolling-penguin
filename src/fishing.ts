@@ -29,7 +29,7 @@ export function hookFish(rod: number, bait: number, random = Math.random) {
 export type FishingSave = {coins: number, owned: number[], rod: number, bait: number, stock: number[],
   catches: Record<string, number>, supplied?: string}
 
-export const fishingAccessories = {'rocket-pack': 200, 'cat-costume': 100} as const satisfies Record<AccessoryId, number>
+export const fishingAccessories = {'rocket-pack': 200, 'cat-costume': 100} as const satisfies Partial<Record<AccessoryId, number>>
 
 export const fishingBuildings = {'aurora-fish-lamp': 50, 'ice-aquarium': 120, 'snow-fish-market': 200} as const
 export type FishingProduct = keyof typeof fishingAccessories | keyof typeof fishingBuildings

@@ -1,3 +1,4 @@
+import { CHRISTMAS_ANIMALS, isChristmasAnimal, type ChristmasSpecies } from './christmas-animals'
 import * as T from 'three'
 import type { Penguin, PenguinSave } from './penguin'
 import { createAnimal } from './animals'
@@ -53,6 +54,7 @@ export type ColonySave = {
   solos: number[]
   squads: {members: number[], roll: number, recallable?: boolean, incident?: SavedIncident, visit?: {target: number, until: number}}[]
   populated: string[]
+  christmasWildlife?: true
   seals?: {position: [number, number], seed: number}[]
 }
 
@@ -70,7 +72,7 @@ export class Colonies {
   private schoolHelper?: Penguin
 
   constructor(private scene: T.Scene, private snow: Snowfield, private flakes: SnowParticles,
-    private notify: (text: string, sound?: boolean) => void, saved?: ColonySave) {
+    private notify: (text: string, sound?: boolean) => void, saved?: ColonySave, private populateWildlife = true) {
     this.rest = new RestActivities(snow, flakes)
     if (saved) {
       const playerId = saved.squads[0]?.members[0]
@@ -101,13 +103,32 @@ export class Colonies {
       this.party = this.squads[0]
       if (this.party.incident) this.detach(this.party.incident)
       this.populated = new Set(saved.populated)
-      for (const {position, seed} of saved.seals ?? []) this.solo(...position, 0, 'seal', seed)
+      if (this.populateWildlife) {
+        for (const {position, seed} of saved.seals ?? []) this.solo(...position, 0, 'seal', seed)
+      } else {
+        for (const animal of this.solos) {
+          if (isChristmasAnimal(animal.species)) continue
+          this.remove(animal)
+          this.solos.delete(animal)
+        }
+        // Legacy Christmas saves used the normal wildlife spawn cells.
+        if (!saved.christmasWildlife) this.populated.clear()
+        this.squads = this.squads.filter(squad => {
+          if (squad === this.party || squad.recallable) {
+            squad.visit = undefined
+            return true
+          }
+          for (const animal of squad.members) this.remove(animal)
+          return false
+        })
+      }
       return
     }
     this.player = this.add(0, 0, 'leader', true)
     this.player.angle = .36
     this.party = {members: [this.player], roll: 8}
     this.squads = [this.party]
+    if (!this.populateWildlife) return
     for (const [x, z] of [[-1.2, -4.3], [3.4, -5.4], [-6.2, -1.7], [3.1, 1.3], [-5.8, -8.9], [.4, 6.1]]) {
       if (Math.random() < SOLO_SPAWN) this.solo(x, z)
     }
@@ -132,6 +153,7 @@ export class Colonies {
         visit: visit && ids.has(visit.target) ? {target: id(visit.target), until: visit.until} : undefined,
       })),
       populated: [...this.populated],
+      christmasWildlife: this.populateWildlife ? undefined : true,
     }
   }
 
@@ -225,17 +247,23 @@ export class Colonies {
     p.target.set(p.position.x + Math.sin(angle) * distance, p.position.y + Math.cos(angle) * distance)
   }
 
-  update(dt: number, time: number, input: T.Vector2, camera: T.Camera, hasSchool = false) {
+  update(dt: number, time: number, input: T.Vector2, camera: T.Camera, hasSchool = false,
+    blocked?: (x: number, z: number, radius: number) => boolean) {
     const player = this.player
     for (const p of this.penguins) p.speed = 0
     const inputStrength = input.length()
     const moving = inputStrength > .025
     if (moving) {
       desired.copy(player.position).addScaledVector(input, WALK * dt)
+      if (blocked?.(desired.x, desired.y, player.radius)) {
+        if (!blocked(desired.x, player.position.y, player.radius)) desired.y = player.position.y
+        else if (!blocked(player.position.x, desired.y, player.radius)) desired.x = player.position.x
+        else desired.copy(player.position)
+      }
       player.move(desired, WALK * player.speedMultiplier * Math.min(1, inputStrength), dt)
     }
     player.track()
-    this.populate(time)
+    this.populate(time, blocked)
     this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     this.frustum.setFromProjectionMatrix(this.projection)
     for (const solo of this.solos) {
@@ -258,6 +286,7 @@ export class Colonies {
             : solo.species === 'seal' ? '海豹加入了散步隊伍。'
             : solo.species === 'gray-rabbit' ? '灰色長耳兔加入了散步隊伍。'
             : solo.species === 'snow-rabbit' ? '白色雪兔加入了散步隊伍。'
+            : isChristmasAnimal(solo.species) ? CHRISTMAS_ANIMALS[solo.species] + '加入了散步隊伍。'
             : '又一位夥伴加入了散步隊伍。', true)
         }
       } else {
@@ -300,7 +329,7 @@ export class Colonies {
     this.notify('企鵝學校的隊尾企鵝叫回了掉隊的夥伴。')
   }
 
-  private populate(time: number) {
+  private populate(time: number, blocked?: (x: number, z: number, radius: number) => boolean) {
     const player = this.player.position
     absolute.set(player.x + this.snow.offset.x, player.y + this.snow.offset.y)
     const cx = Math.floor((absolute.x + 10) / 20)
@@ -312,6 +341,20 @@ export class Colonies {
         this.populated.add(key)
         const px = x * 20 - this.snow.offset.x
         const pz = z * 20 - this.snow.offset.y
+        if (!this.populateWildlife) {
+          if ((x !== 0 || z !== 0) && Math.random() < .03) {
+            const species = Object.keys(CHRISTMAS_ANIMALS) as ChristmasSpecies[]
+            const kind = species[Math.floor(Math.random() * species.length)]
+            for (let attempt = 0; attempt < 5; attempt++) {
+              const rx = px + Math.random() * 12 - 6
+              const rz = pz + Math.random() * 12 - 6
+              if (blocked?.(rx, rz, 1.2)) continue
+              this.solo(rx, rz, time, kind)
+              break
+            }
+          }
+          continue
+        }
         if (Math.random() < MAMMOTH_SPAWN) {
           this.solo(px + Math.random() * 12 - 6, pz + Math.random() * 12 - 6, time, 'mammoth')
         }
