@@ -1404,6 +1404,15 @@
   font-size: .85rem;
 }
 .event-exchange-wallet img { width: 27px; height: 27px; border-radius: 50%; }
+.event-exchange-guide {
+  margin: 10px 0 0;
+  padding: 8px 11px;
+  border: 1px solid #c1dfe6;
+  border-radius: 10px;
+  background: #f6fcffed;
+  color: #355966;
+  font-size: .85rem;
+}
 .event-exchange ul { display: grid; gap: 7px; list-style: none; padding: 0; margin: 10px 0 0; }
 .event-exchange li {
   display: grid;

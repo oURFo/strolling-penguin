@@ -18,6 +18,7 @@ type ExchangeEvent = {
   title: string
   theme: string
   expiresAt: number
+  currencyGuide: string
   currency: {id: string, name: string, thumbnail: ItemId}
   offers: readonly ExchangeOffer[]
 }
@@ -28,6 +29,7 @@ const christmasExchange: ExchangeEvent = {
   type: 'exchange',
   title: '耶誕兌換商店',
   theme: 'christmas',
+  currencyGuide: '從「活動 → 聖誕雪地開放」進入聖誕雪地。散步時遇到地上的耶誕紅，走近就會自動拾取，並加到右上角的活動貨幣餘額。',
   expiresAt: Date.parse('2027-01-16T00:00:00+08:00'),
   currency: {id: POINSETTIA_CURRENCY, name: '耶誕紅', thumbnail: 'poinsettia'},
   offers: [
@@ -145,7 +147,10 @@ function renderExchange(event: ExchangeEvent, store: ExchangeStore, onBuy: (offe
     row.append(icon, copy, buy)
     list.append(row)
   })
-  shop.append(banner, list)
+  const guide = document.createElement('p')
+  guide.className = 'event-exchange-guide'
+  guide.textContent = event.currencyGuide
+  shop.append(banner, guide, list)
   return shop
 }
 
